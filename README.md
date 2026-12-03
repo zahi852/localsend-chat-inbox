@@ -4,7 +4,7 @@
 
 ## 下载 Windows 成品
 
-**[下载 Windows 64 位安装包（EXE）](https://github.com/zahi852/localsend-chat-inbox/releases/latest/download/LocalSend-Chat-Inbox-1.0.0-windows-x64-setup.exe)** · [便携版（ZIP）](https://github.com/zahi852/localsend-chat-inbox/releases/latest/download/LocalSend-Chat-Inbox-1.0.0-windows-x64-portable.zip) · [发布说明](https://github.com/zahi852/localsend-chat-inbox/releases/latest)
+**[下载 Windows 64 位安装包（EXE）](https://github.com/zahi852/localsend-chat-inbox/releases/latest/download/LocalSend-Chat-Inbox-1.1.0-windows-x64-setup.exe)** · [便携版（ZIP）](https://github.com/zahi852/localsend-chat-inbox/releases/latest/download/LocalSend-Chat-Inbox-1.1.0-windows-x64-portable.zip) · [发布说明](https://github.com/zahi852/localsend-chat-inbox/releases/latest)
 
 适用于 Windows 10/11 x64。安装包直接双击运行，安装完成后从开始菜单打开。便携版解压整个文件夹，再双击 `localsend_app.exe`。如果电脑已开启原版 LocalSend，先退出它，避免两份程序争用同一个接收端口。
 
@@ -16,7 +16,7 @@
 
 这是基于 [LocalSend 1.14.0](https://github.com/localsend/localsend/tree/v1.14.0) 的非官方 Windows 改造版，沿用原有局域网传输。手机端可以继续用原版 LocalSend。
 
-![Windows 接收页：收发聊天流、插画预览、开放式输入区和设备栏](docs/screenshots/chat-inbox.png)
+![晴空蓝白灰：浅灰聊天画布、冰蓝发送气泡与一体化顶栏](docs/screenshots/chat-inbox.png)
 
 ## 日常用起来有什么变化
 
@@ -27,9 +27,15 @@
 | 发过来的是文字、链接或普通文件 | 文字可以划选和复制，链接可以点开。普通文件用类型图标区分，可打开原文件和所在位置。源文件移除后，卡片会提示并停用对应的拖出操作。 |
 | 电脑也想回发点东西 | 在底部打字、粘贴，或拖入图片、文件和文件夹。拖入先加入草稿，附件可删。选好设备后按 Enter 或点「发送」，Shift+Enter 换行。 |
 | 有几台设备都在线 | 单台设备自动选中。多台时沿用手选或上次发送的设备，或选中唯一可用的收藏设备。没有明确目标时，先点设备再发送。 |
-| 想翻旧消息或多写几行 | 收在左，发在右，消息带设备标识和时间。翻历史时保留阅读位置。拖动中间分隔线就能调整输入区高度，界面跟随 LocalSend 的浅色和深色主题。 |
+| 想翻旧消息或多写几行 | 收在左，发在右，同一设备的连续消息会合并显示设备标识。翻历史时保留阅读位置。拖动中间分隔线就能调整输入区高度。 |
 
-![批量文件卡片：同一次传输合并显示，支持整批拖出或展开单个取用](docs/screenshots/batch-cards.png)
+## 三套内置外观
+
+默认使用晴空蓝白灰，也可以在「设置 → 外观」切换到瓷白雾蓝或午夜石墨蓝。侧栏、聊天区、发送区和一体化顶栏一起换色，重启后保留选择。
+
+| 瓷白雾蓝 · 批量卡片 | 午夜石墨蓝 · 夜间收发 |
+| --- | --- |
+| ![瓷白雾蓝下的批量文件卡](docs/screenshots/batch-cards.png) | ![午夜石墨蓝下的聊天接收页](docs/screenshots/midnight.png) |
 
 截图在 Windows 演示窗口中实拍，使用示例设备和文件。插画来源见[截图署名](docs/screenshots/CREDITS.md)。
 
@@ -47,6 +53,6 @@
 
 **A chat-style inbox for LocalSend on Windows.** See photos, links, text, and files as they arrive, with received and sent items on opposite sides. Drag the original file straight from its card into File Explorer or another app that accepts file drops. One transfer becomes one expandable batch card, and the resizable composer lets you send text and attachments back to a nearby device.
 
-[Download the Windows installer or portable ZIP](https://github.com/zahi852/localsend-chat-inbox/releases/latest).
+Choose Sky, Porcelain, or Midnight in **Settings → Appearance**. [Download the Windows installer or portable ZIP](https://github.com/zahi852/localsend-chat-inbox/releases/latest).
 
 Unofficial fork of [LocalSend 1.14.0](https://github.com/localsend/localsend/tree/v1.14.0). Original copyright and MIT terms are in [LICENSE](LICENSE).

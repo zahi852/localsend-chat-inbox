@@ -4,7 +4,7 @@
 #endif
 
 #define AppName "LocalSend Chat Inbox"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppExe "localsend_app.exe"
 
 [Setup]
@@ -20,7 +20,7 @@ PrivilegesRequired=lowest
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputBaseFilename=LocalSend-Chat-Inbox-1.0.0-windows-x64-setup
+OutputBaseFilename=LocalSend-Chat-Inbox-{#AppVersion}-windows-x64-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
