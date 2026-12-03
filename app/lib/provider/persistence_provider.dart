@@ -33,6 +33,7 @@ const _securityContext = 'ls_security_context';
 
 // Received file history
 const _receiveHistory = 'ls_receive_history';
+const _chatTarget = 'ls_chat_send_target';
 
 // Favorites
 const _favorites = 'ls_favorites';
@@ -160,6 +161,12 @@ class PersistenceService {
   Future<void> setReceiveHistory(List<ReceiveHistoryEntry> entries) async {
     final historyRaw = entries.map((entry) => jsonEncode(entry.toJson())).toList();
     await _prefs.setStringList(_receiveHistory, historyRaw);
+  }
+
+  String? getChatTarget() => _prefs.getString(_chatTarget);
+
+  Future<void> setChatTarget(String id) async {
+    await _prefs.setString(_chatTarget, id);
   }
 
   List<FavoriteDevice> getFavorites() {

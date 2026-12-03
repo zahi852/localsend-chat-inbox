@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
 import 'package:common/common.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:localsend_app/model/persistence/receive_batches.dart';
 import 'package:localsend_app/model/persistence/receive_history_entry.dart';
 import 'package:localsend_app/pages/receive_history_page.dart';
+import 'package:localsend_app/pages/tabs/chat_composer.dart';
 import 'package:localsend_app/pages/tabs/receive_tab_vm.dart';
 import 'package:localsend_app/pages/tabs/receive_timeline.dart';
 import 'package:localsend_app/provider/receive_history_provider.dart';
@@ -34,10 +36,13 @@ class ReceiveInbox extends StatefulWidget {
   State<ReceiveInbox> createState() => _ReceiveInboxState();
 }
 
-class _ReceiveInboxState extends State<ReceiveInbox> {
+class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClientMixin {
   final _refreshFiles = ValueNotifier(0);
   late final Timer _timer;
   bool _dragging = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -77,7 +82,7 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
     final path = entry.path;
     if (!_available(path)) {
       _refreshFiles.value++;
-      _show('文件已移除');
+      _show(entry.outgoing == true && path == null ? '该附件没有本地副本' : '文件已移除');
       return;
     }
     try {
@@ -91,6 +96,7 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final vm = widget.vm;
     final batches = context.watch(_batches);
     final saveToHistory = context.watch(settingsProvider.select((settings) => settings.saveToHistory));
@@ -151,6 +157,7 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
             child: ReceiveTimeline(batches: batches, buildEntry: _entryCard),
           ),
         ),
+        const ChatComposer(),
       ],
     );
   }
@@ -158,7 +165,9 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
   Widget _entryCard(BuildContext context, List<ReceiveHistoryEntry> entries) {
     final first = entries.first;
     final colors = Theme.of(context).colorScheme;
-    final message = first.message;
+    final outgoing = first.outgoing == true;
+    final message = entries.where((entry) => entry.message != null).firstOrNull?.message;
+    final files = message == null ? entries : entries.where((entry) => entry.message == null).toList();
     final icon = switch (first.senderDeviceType) {
       DeviceType.mobile => Icons.smartphone_outlined,
       DeviceType.desktop => Icons.computer_outlined,
@@ -168,47 +177,47 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
     };
     final palette = [colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer];
     final paletteIndex = first.senderAlias.codeUnits.fold(0, (sum, unit) => sum + unit) % palette.length;
+    final avatar = Tooltip(
+      message: first.senderAlias,
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: palette[paletteIndex], borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, size: 19, color: colors.onSurface),
+        ),
+      ),
+    );
+    final content = Flexible(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 635),
+        child: Column(
+          crossAxisAlignment: outgoing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Text(outgoing ? '发给 ${first.senderAlias}' : first.senderAlias,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelSmall),
+            const SizedBox(height: 4),
+            if (message != null) _TextBubble(message: message),
+            if (message != null && files.isNotEmpty) const SizedBox(height: 6),
+            if (files.length == 1)
+              _fileTile(files.single, singleImage: true)
+            else if (files.isNotEmpty)
+              _BatchCard(
+                entries: files,
+                refresh: _refreshFiles,
+                onDrag: _drag,
+                onMissing: () => _show('文件已移除'),
+                fileTile: _fileTile,
+                thumbnail: _thumbnail,
+              ),
+          ],
+        ),
+      ),
+    );
     return Row(
+      mainAxisAlignment: outgoing ? MainAxisAlignment.end : MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Tooltip(
-          message: first.senderAlias,
-          child: SizedBox(
-            width: 36,
-            height: 36,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: palette[paletteIndex], borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, size: 19, color: colors.onSurface),
-            ),
-          ),
-        ),
-        const SizedBox(width: 9),
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 635),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(first.senderAlias, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelSmall),
-                const SizedBox(height: 4),
-                if (message != null)
-                  _TextBubble(message: message)
-                else if (entries.length == 1)
-                  _fileTile(first, singleImage: true)
-                else
-                  _BatchCard(
-                    entries: entries,
-                    refresh: _refreshFiles,
-                    onDrag: _drag,
-                    onMissing: () => _show('文件已移除'),
-                    fileTile: _fileTile,
-                    thumbnail: _thumbnail,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
+      children: outgoing ? [content, const SizedBox(width: 9), avatar] : [avatar, const SizedBox(width: 9), content],
     );
   }
 
@@ -219,6 +228,8 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
         final path = entry.path;
         final available = _available(path);
         final isImage = entry.fileType == FileType.image;
+        final outgoing = entry.outgoing == true;
+        final status = available || (outgoing && path == null) ? (outgoing ? '已发送' : '已接收') : '文件已移除';
         void open() => unawaited(_openReceived(entry));
         if (available && isImage && singleImage) {
           return _DragHandle(
@@ -243,7 +254,7 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(entry.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
-                                Text('${entry.fileSize.asReadableFileSize} · 已接收', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                                Text('${entry.fileSize.asReadableFileSize} · $status', style: const TextStyle(color: Colors.white70, fontSize: 11)),
                               ],
                             ),
                           ),
@@ -282,7 +293,7 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
                             Text(entry.fileName, maxLines: 2, overflow: TextOverflow.ellipsis),
                             const SizedBox(height: 3),
                             Text(
-                              '${entry.fileSize.asReadableFileSize} · ${available ? '已接收' : '文件已移除'}',
+                              '${entry.fileSize.asReadableFileSize} · $status',
                               style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                             ),
                           ],
@@ -305,7 +316,7 @@ class _ReceiveInboxState extends State<ReceiveInbox> {
                           },
                           icon: const Icon(Icons.folder_open_outlined, size: 17),
                         ),
-                      Icon(available ? _fileIcon(entry) : Icons.hide_source_outlined, size: 30, color: colors.primary),
+                      Icon(available || (outgoing && path == null) ? _fileIcon(entry) : Icons.hide_source_outlined, size: 30, color: colors.primary),
                     ],
                   ),
                 ),
@@ -564,7 +575,8 @@ class _BatchCardState extends State<_BatchCard> {
     final entries = widget.entries;
     final colors = Theme.of(context).colorScheme;
     final existing = _existing;
-    final missing = existing == null ? 0 : entries.where((item) => !existing.contains(item.path)).length;
+    final outgoing = entries.first.outgoing == true;
+    final missing = existing == null ? 0 : entries.where((item) => (!outgoing || item.path != null) && !existing.contains(item.path)).length;
     final allMissing = missing == entries.length;
     final size = entries.fold(0, (int bytes, entry) => bytes + entry.fileSize).asReadableFileSize;
     final leading = entries.where((entry) => entry.fileType == FileType.image).take(4).toList();
@@ -577,7 +589,7 @@ class _BatchCardState extends State<_BatchCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _DragHandle(
-              onDrag: existing == null || allMissing ? null : () => unawaited(widget.onDrag(entries)),
+              onDrag: existing == null || existing.isEmpty ? null : () => unawaited(widget.onDrag(entries)),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 7, 5, 11),
                 child: Column(
@@ -594,7 +606,7 @@ class _BatchCardState extends State<_BatchCard> {
                             children: [
                               Text('共 ${entries.length} 个文件'),
                               Text(
-                                '$size · ${allMissing ? '文件已移除' : missing == 0 ? '已接收' : '$missing 个文件已移除'}',
+                                '$size · ${allMissing ? '文件已移除' : missing == 0 ? (outgoing ? '已发送' : '已接收') : '$missing 个文件已移除'}',
                                 style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                               ),
                             ],
@@ -617,7 +629,7 @@ class _BatchCardState extends State<_BatchCard> {
                           runSpacing: 6,
                           children: [
                             for (final entry in leading)
-                              if (entry.fileType == FileType.image)
+                              if (entry.fileType == FileType.image && (!outgoing || entry.path != null))
                                 widget.thumbnail(entry.path, 62, 55)
                               else
                                 SizedBox(

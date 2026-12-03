@@ -1,14 +1,11 @@
 import 'dart:convert' show utf8;
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:common/common.dart';
 import 'package:localsend_app/model/cross_file.dart';
-import 'package:localsend_app/util/file_path_helper.dart';
 import 'package:localsend_app/util/native/cache_helper.dart';
 import 'package:localsend_app/util/native/cross_file_converters.dart';
 import 'package:logging/logging.dart';
-import 'package:path/path.dart' as p;
 import 'package:refena_flutter/refena_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -145,25 +142,11 @@ class AddDirectoryAction extends AsyncReduxAction<SelectedSendingFilesNotifier, 
   Future<List<CrossFile>> reduce() async {
     _logger.info('Reading files in $directoryPath');
     final newFiles = <CrossFile>[];
-    final directoryName = p.basename(directoryPath);
-    await for (final entity in Directory(directoryPath).list(recursive: true)) {
-      if (entity is File) {
-        final relative = '$directoryName/${p.relative(entity.path, from: directoryPath).replaceAll('\\', '/')}';
-        _logger.info('Add file $relative');
-        final file = CrossFile(
-          name: relative,
-          fileType: relative.guessFileType(),
-          size: entity.lengthSync(),
-          thumbnail: null,
-          asset: null,
-          path: entity.path,
-          bytes: null,
-        );
-
-        final isAlreadySelect = state.any((element) => element.isSameFile(otherFile: file));
-        if (!isAlreadySelect) {
-          newFiles.add(file);
-        }
+    await for (final file in CrossFileConverters.convertDirectory(directoryPath)) {
+      _logger.info('Add file ${file.name}');
+      final isAlreadySelect = state.any((element) => element.isSameFile(otherFile: file));
+      if (!isAlreadySelect) {
+        newFiles.add(file);
       }
     }
 

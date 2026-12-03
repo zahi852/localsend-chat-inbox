@@ -730,7 +730,7 @@ class ReceiveController {
           ),
     ];
     try {
-      await server.ref.redux(receiveHistoryProvider).dispatchAsync(AddReceiveBatchAction(entries));
+      await recordReceiveBatch(server.ref, entries);
     } catch (error, stackTrace) {
       _logger.warning('Could not save receive history', error, stackTrace);
     }

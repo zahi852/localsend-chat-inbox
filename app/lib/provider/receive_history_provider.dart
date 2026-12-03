@@ -10,6 +10,16 @@ final receiveHistoryProvider = ReduxProvider<ReceiveHistoryService, List<Receive
   return ReceiveHistoryService(ref.read(persistenceProvider));
 });
 
+Future<void> _pendingChatWrite = Future.value();
+
+Future<void> recordReceiveBatch(Ref ref, List<ReceiveHistoryEntry> entries) {
+  final write = _pendingChatWrite.then((_) async {
+    await ref.redux(receiveHistoryProvider).dispatchAsync(AddReceiveBatchAction(entries));
+  });
+  _pendingChatWrite = write.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+  return write;
+}
+
 class ReceiveHistoryService extends ReduxNotifier<List<ReceiveHistoryEntry>> {
   final PersistenceService _persistence;
 

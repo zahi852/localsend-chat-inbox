@@ -18,6 +18,7 @@ class ReceiveHistoryEntry with ReceiveHistoryEntryMappable {
   final String? sessionId;
   final String? message;
   final DeviceType? senderDeviceType;
+  final bool? outgoing;
 
   const ReceiveHistoryEntry({
     required this.id,
@@ -31,6 +32,7 @@ class ReceiveHistoryEntry with ReceiveHistoryEntryMappable {
     this.sessionId,
     this.message,
     this.senderDeviceType,
+    this.outgoing,
   });
 
   /// Format string using the intl package.

@@ -44,6 +44,8 @@ class ReceiveHistoryEntryMapper extends ClassMapperBase<ReceiveHistoryEntry> {
   static const Field<ReceiveHistoryEntry, String> _f$message = Field('message', _$message, opt: true);
   static DeviceType? _$senderDeviceType(ReceiveHistoryEntry v) => v.senderDeviceType;
   static const Field<ReceiveHistoryEntry, DeviceType> _f$senderDeviceType = Field('senderDeviceType', _$senderDeviceType, opt: true);
+  static bool? _$outgoing(ReceiveHistoryEntry v) => v.outgoing;
+  static const Field<ReceiveHistoryEntry, bool> _f$outgoing = Field('outgoing', _$outgoing, opt: true);
 
   @override
   final MappableFields<ReceiveHistoryEntry> fields = const {
@@ -58,6 +60,7 @@ class ReceiveHistoryEntryMapper extends ClassMapperBase<ReceiveHistoryEntry> {
     #sessionId: _f$sessionId,
     #message: _f$message,
     #senderDeviceType: _f$senderDeviceType,
+    #outgoing: _f$outgoing,
   };
 
   static ReceiveHistoryEntry _instantiate(DecodingData data) {
@@ -72,7 +75,8 @@ class ReceiveHistoryEntryMapper extends ClassMapperBase<ReceiveHistoryEntry> {
         timestamp: data.dec(_f$timestamp),
         sessionId: data.dec(_f$sessionId),
         message: data.dec(_f$message),
-        senderDeviceType: data.dec(_f$senderDeviceType));
+        senderDeviceType: data.dec(_f$senderDeviceType),
+        outgoing: data.dec(_f$outgoing));
   }
 
   @override
@@ -132,7 +136,8 @@ abstract class ReceiveHistoryEntryCopyWith<$R, $In extends ReceiveHistoryEntry, 
       DateTime? timestamp,
       String? sessionId,
       String? message,
-      DeviceType? senderDeviceType});
+      DeviceType? senderDeviceType,
+      bool? outgoing});
   ReceiveHistoryEntryCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
 
@@ -154,7 +159,8 @@ class _ReceiveHistoryEntryCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, R
           DateTime? timestamp,
           Object? sessionId = $none,
           Object? message = $none,
-          Object? senderDeviceType = $none}) =>
+          Object? senderDeviceType = $none,
+          Object? outgoing = $none}) =>
       $apply(FieldCopyWithData({
         if (id != null) #id: id,
         if (fileName != null) #fileName: fileName,
@@ -166,7 +172,8 @@ class _ReceiveHistoryEntryCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, R
         if (timestamp != null) #timestamp: timestamp,
         if (sessionId != $none) #sessionId: sessionId,
         if (message != $none) #message: message,
-        if (senderDeviceType != $none) #senderDeviceType: senderDeviceType
+        if (senderDeviceType != $none) #senderDeviceType: senderDeviceType,
+        if (outgoing != $none) #outgoing: outgoing
       }));
   @override
   ReceiveHistoryEntry $make(CopyWithData data) => ReceiveHistoryEntry(
@@ -180,7 +187,8 @@ class _ReceiveHistoryEntryCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, R
       timestamp: data.get(#timestamp, or: $value.timestamp),
       sessionId: data.get(#sessionId, or: $value.sessionId),
       message: data.get(#message, or: $value.message),
-      senderDeviceType: data.get(#senderDeviceType, or: $value.senderDeviceType));
+      senderDeviceType: data.get(#senderDeviceType, or: $value.senderDeviceType),
+      outgoing: data.get(#outgoing, or: $value.outgoing));
 
   @override
   ReceiveHistoryEntryCopyWith<$R2, ReceiveHistoryEntry, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t) =>

@@ -7,10 +7,13 @@ import 'package:localsend_app/init.dart';
 import 'package:localsend_app/pages/tabs/receive_tab.dart';
 import 'package:localsend_app/pages/tabs/send_tab.dart';
 import 'package:localsend_app/pages/tabs/settings_tab.dart';
+import 'package:localsend_app/provider/selection/chat_attachments_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/provider/ui/home_tab_provider.dart';
 import 'package:localsend_app/theme.dart';
 import 'package:localsend_app/util/native/cross_file_converters.dart';
+import 'package:localsend_app/util/native/windows_file_drag.dart';
+import 'package:localsend_app/util/window_drop_guard.dart';
 import 'package:localsend_app/widget/responsive_builder.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 
@@ -57,6 +60,7 @@ class _HomePageState extends State<HomePage> with Refena {
   HomeTab _currentTab = HomeTab.receive;
 
   bool _dragAndDropIndicator = false;
+  final _dropGuard = WindowDropGuard();
 
   @override
   void initState() {
@@ -85,8 +89,9 @@ class _HomePageState extends State<HomePage> with Refena {
     Translations.of(context); // rebuild on locale change
     return DropTarget(
       onDragEntered: (_) {
+        final accept = _dropGuard.enter(exporting: isDraggingWindowsFiles);
         setState(() {
-          _dragAndDropIndicator = true;
+          _dragAndDropIndicator = accept;
         });
       },
       onDragExited: (_) {
@@ -95,6 +100,16 @@ class _HomePageState extends State<HomePage> with Refena {
         });
       },
       onDragDone: (event) async {
+        final accept = _dropGuard.finish(exporting: isDraggingWindowsFiles);
+        setState(() => _dragAndDropIndicator = false);
+        if (!accept) return;
+        if (Platform.isWindows && _currentTab == HomeTab.receive) {
+          final unavailable = await addChatPaths(ref, event.files.map((file) => file.path));
+          if (mounted && unavailable > 0) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$unavailable 项无法添加')));
+          }
+          return;
+        }
         if (event.files.length == 1 && Directory(event.files.first.path).existsSync()) {
           // user dropped a directory
           await ref.redux(selectedSendingFilesProvider).dispatchAsync(AddDirectoryAction(event.files.first.path));

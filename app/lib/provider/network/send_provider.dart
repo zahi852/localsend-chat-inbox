@@ -44,10 +44,12 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
   /// Starts a session.
   /// If [background] is true, then the session closes itself on success and no pages will be open
   /// If [background] is false, then this method will open pages by itself and waits for user input to close the session.
-  Future<void> startSession({
+  Future<SendSessionState?> startSession({
     required Device target,
     required List<CrossFile> files,
     required bool background,
+    bool clearSelection = true,
+    void Function(String sessionId)? onStarted,
   }) async {
     final requestDio = ref.read(dioProvider).longLiving;
     final uploadDio = ref.read(dioProvider).longLiving;
@@ -113,6 +115,7 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
       sessionId: sessionId,
       state: (_) => requestState,
     );
+    onStarted?.call(sessionId);
 
     if (!background) {
       // ignore: use_build_context_synchronously, unawaited_futures
@@ -153,39 +156,31 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
           ),
         );
       }
-      return;
+      return state[sessionId];
     }
 
     final Map<String, String> fileMap;
-    if (target.version == '1.0') {
-      fileMap = (response.data as Map).cast<String, String>();
-    } else {
+    try {
       if (response.statusCode == 204) {
-        // Nothing selected
-        // Interpret this as "Read and close"
         fileMap = {};
+      } else if (target.version == '1.0') {
+        fileMap = (response.data as Map).cast<String, String>();
       } else {
-        try {
-          final responseDto = PrepareUploadResponseDto.fromJson(response.data);
-          fileMap = responseDto.files;
-          state = state.updateSession(
-            sessionId: sessionId,
-            state: (s) => s?.copyWith(
-              remoteSessionId: responseDto.sessionId,
-            ),
-          );
-        } catch (e) {
-          state = state.updateSession(
-            sessionId: sessionId,
-            state: (s) => s?.copyWith(
-              status: SessionStatus.finishedWithErrors,
-              errorMessage: e.humanErrorMessage,
-            ),
-          );
-          return;
-        }
+        final responseDto = PrepareUploadResponseDto.fromJson(response.data);
+        fileMap = responseDto.files;
+        state = state.updateSession(
+          sessionId: sessionId,
+          state: (s) => s?.copyWith(remoteSessionId: responseDto.sessionId),
+        );
       }
+    } catch (e) {
+      state = state.updateSession(
+        sessionId: sessionId,
+        state: (s) => s?.copyWith(status: SessionStatus.finishedWithErrors, errorMessage: e.humanErrorMessage),
+      );
+      return state[sessionId];
     }
+    if (!state.containsKey(sessionId)) return null;
 
     if (fileMap.isEmpty) {
       // receiver has nothing selected
@@ -201,8 +196,9 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
         Routerino.context.pushRootImmediately(() => const HomePage(initialTab: HomeTab.send, appStart: false));
       }
 
-      closeSession(sessionId);
-      return;
+      final finished = state[sessionId];
+      closeSession(sessionId, clearSelection: clearSelection);
+      return finished;
     }
 
     final sendingFiles = {
@@ -234,10 +230,10 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
       ),
     );
 
-    await _send(sessionId, uploadDio, target, sendingFiles);
+    return _send(sessionId, uploadDio, target, sendingFiles, clearSelection);
   }
 
-  Future<void> _send(String sessionId, Dio dio, Device target, Map<String, SendingFile> files) async {
+  Future<SendSessionState?> _send(String sessionId, Dio dio, Device target, Map<String, SendingFile> files, bool clearSelection) async {
     bool hasError = false;
     final remoteSessionId = state[sessionId]!.remoteSessionId;
 
@@ -252,7 +248,7 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
         continue;
       }
 
-      if (state[sessionId] != null && state[sessionId]!.status != SessionStatus.sending) {
+      if (state[sessionId]?.status != SessionStatus.sending) {
         break;
       }
 
@@ -314,30 +310,23 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
       );
     }
 
-    if (state[sessionId] != null && state[sessionId]!.status != SessionStatus.sending) {
+    final session = state[sessionId];
+    if (session?.status != SessionStatus.sending) {
       _logger.info('Transfer was canceled.');
-    } else {
-      if (!hasError && state[sessionId]?.background == true) {
-        // close session because everything is fine and it is in background
-        closeSession(sessionId);
-        _logger.info('Transfer finished and session removed.');
-      } else {
-        // keep session alive when there are errors or currently in foreground
-        state = state.updateSession(
-          sessionId: sessionId,
-          state: (s) => s?.copyWith(
-            status: hasError ? SessionStatus.finishedWithErrors : SessionStatus.finished,
-            endTime: DateTime.now().millisecondsSinceEpoch,
-          ),
-        );
-
-        if (hasError) {
-          _logger.info('Transfer finished with errors.');
-        } else {
-          _logger.info('Transfer finished successfully.');
-        }
-      }
+      return session;
     }
+    final finished = session!.copyWith(
+      status: hasError ? SessionStatus.finishedWithErrors : SessionStatus.finished,
+      endTime: DateTime.now().millisecondsSinceEpoch,
+    );
+    if (!hasError && session.background) {
+      closeSession(sessionId, clearSelection: clearSelection);
+      _logger.info('Transfer finished and session removed.');
+    } else {
+      state = state.updateSession(sessionId: sessionId, state: (_) => finished);
+      _logger.info(hasError ? 'Transfer finished with errors.' : 'Transfer finished successfully.');
+    }
+    return finished;
   }
 
   /// Closes the send-session and sends a cancel event to the receiver.
@@ -381,13 +370,13 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
   }
 
   /// Closes the session
-  void closeSession(String sessionId) {
+  void closeSession(String sessionId, {bool clearSelection = true}) {
     final sessionState = state[sessionId];
     if (sessionState == null) {
       return;
     }
     state = state.removeSession(ref, sessionId);
-    if (sessionState.status == SessionStatus.finished && ref.read(settingsProvider).sendMode == SendMode.single) {
+    if (clearSelection && sessionState.status == SessionStatus.finished && ref.read(settingsProvider).sendMode == SendMode.single) {
       // clear selected files
       ref.redux(selectedSendingFilesProvider).dispatch(ClearSelectionAction());
     }

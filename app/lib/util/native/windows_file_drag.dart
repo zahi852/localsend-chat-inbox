@@ -18,7 +18,20 @@ final _drag = _shell.lookupFunction<Int32 Function(IntPtr, Pointer<Void>, Pointe
 
 enum WindowsFileDrop { copied, cancelled, missing }
 
-Future<WindowsFileDrop> dragWindowsFiles(List<String> paths) => Isolate.run(() {
+bool _exporting = false;
+bool get isDraggingWindowsFiles => _exporting;
+
+Future<WindowsFileDrop> dragWindowsFiles(List<String> paths) async {
+  if (_exporting) return WindowsFileDrop.cancelled;
+  _exporting = true;
+  try {
+    return await _dragInWorker(paths);
+  } finally {
+    _exporting = false;
+  }
+}
+
+Future<WindowsFileDrop> _dragInWorker(List<String> paths) => Isolate.run(() {
       final available = paths.where((path) => File(path).existsSync()).toSet().toList();
       return available.isEmpty ? WindowsFileDrop.missing : runWindowsFileDrag(available);
     });

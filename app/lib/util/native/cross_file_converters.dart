@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:localsend_app/model/cross_file.dart';
 import 'package:localsend_app/util/file_path_helper.dart';
+import 'package:path/path.dart' as p;
 import 'package:share_handler/share_handler.dart';
 import 'package:wechat_assets_picker/wechat_assets_picker.dart';
 
@@ -47,6 +48,23 @@ class CrossFileConverters {
       path: kIsWeb ? null : file.path,
       bytes: kIsWeb ? await file.readAsBytes() : null, // we can fetch it now because in Web it is already there
     );
+  }
+
+  static Stream<CrossFile> convertDirectory(String path, {bool followLinks = true}) async* {
+    final directoryName = p.basename(path);
+    await for (final entity in Directory(path).list(recursive: true, followLinks: followLinks)) {
+      if (entity is! File) continue;
+      final relative = '$directoryName/${p.relative(entity.path, from: path).replaceAll('\\', '/')}';
+      yield CrossFile(
+        name: relative,
+        fileType: relative.guessFileType(),
+        size: await entity.length(),
+        thumbnail: null,
+        asset: null,
+        path: entity.path,
+        bytes: null,
+      );
+    }
   }
 
   static Future<CrossFile> convertSharedAttachment(SharedAttachment attachment) async {
