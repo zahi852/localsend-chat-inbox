@@ -117,7 +117,7 @@ class _HomePageState extends State<HomePage> with Refena {
                     onPressed: () => _goToPage(tab.index),
                     style: TextButton.styleFrom(
                       foregroundColor: tab == _currentTab ? palette.text : palette.muted,
-                      backgroundColor: tab == _currentTab ? palette.line : Colors.transparent,
+                      backgroundColor: tab == _currentTab ? palette.sidebarSelected : Colors.transparent,
                       minimumSize: const Size(0, 36),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 12),
@@ -133,6 +133,7 @@ class _HomePageState extends State<HomePage> with Refena {
                             HomeTab.settings => Icons.settings_outlined,
                           },
                           size: 18,
+                          color: tab == _currentTab ? palette.blue : palette.muted,
                         ),
                         if (!compact) ...[const SizedBox(width: 9), Expanded(child: Text(tab.label, overflow: TextOverflow.ellipsis))],
                       ],

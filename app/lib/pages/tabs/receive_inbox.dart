@@ -148,8 +148,8 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
                   label: '自动接收',
                   child: CupertinoSwitch(
                     value: vm.quickSaveSettings,
-                    activeColor: const Color(0xFF30D158),
-                    trackColor: palette.card,
+                    activeColor: palette.blue,
+                    trackColor: palette.sidebarSelected,
                     onChanged: (enabled) => unawaited(vm.onSetQuickSave(context, enabled)),
                   ),
                 ),
@@ -424,8 +424,11 @@ class _BubbleSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = WindowsPalette.of(context);
     return Material(
-      color: outgoing ? palette.blue : palette.card,
-      borderRadius: BorderRadius.circular(13),
+      color: outgoing ? palette.outgoing : palette.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(13),
+        side: outgoing ? BorderSide.none : BorderSide(color: palette.cardBorder),
+      ),
       child: child,
     );
   }
@@ -492,7 +495,7 @@ class _TextBubbleState extends State<_TextBubble> {
   @override
   Widget build(BuildContext context) {
     final palette = WindowsPalette.of(context);
-    final ink = widget.outgoing ? palette.blueInk : palette.text;
+    final ink = widget.outgoing ? palette.outgoingInk : palette.text;
     final linkStyle = TextStyle(color: ink, decoration: TextDecoration.underline);
     return _BubbleSurface(
       outgoing: widget.outgoing,

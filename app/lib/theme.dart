@@ -14,13 +14,13 @@ final _borderRadius = BorderRadius.circular(5);
 /// On desktop, we need to add additional padding to achieve the same visual appearance as on mobile
 double get desktopPaddingFix => checkPlatformIsDesktop() ? 8 : 0;
 
-ThemeData getTheme(ColorMode colorMode, Brightness brightness, DynamicColors? dynamicColors) {
+ThemeData getTheme(ColorMode colorMode, Brightness brightness, DynamicColors? dynamicColors, {WindowsPalette? windowsPalette}) {
   final windows = checkPlatform([TargetPlatform.windows]);
   if (!windows && colorMode == ColorMode.yaru) {
     return _getYaruTheme(brightness);
   }
 
-  final palette = WindowsPalette(brightness);
+  final palette = windowsPalette ?? (brightness == Brightness.dark ? WindowsPalette.midnight : WindowsPalette.sky);
   final colorScheme = windows ? palette.scheme() : _determineColorScheme(colorMode, brightness, dynamicColors);
 
   final lightInputBorder = OutlineInputBorder(
@@ -52,6 +52,7 @@ ThemeData getTheme(ColorMode colorMode, Brightness brightness, DynamicColors? dy
     useMaterial3: true,
     scaffoldBackgroundColor: windows ? palette.canvas : null,
     cardColor: windows ? palette.card : null,
+    extensions: windows ? [palette] : null,
     dividerTheme: windows ? DividerThemeData(color: palette.line, thickness: 1) : null,
     appBarTheme: windows ? AppBarTheme(backgroundColor: palette.canvas, surfaceTintColor: Colors.transparent, elevation: 0) : null,
     navigationBarTheme: colorScheme.brightness == Brightness.dark

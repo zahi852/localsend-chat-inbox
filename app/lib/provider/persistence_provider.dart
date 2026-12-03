@@ -49,6 +49,7 @@ const _saveWindowPlacement = 'ls_save_window_placement';
 const _showToken = 'ls_show_token';
 const _aliasKey = 'ls_alias';
 const _themeKey = 'ls_theme'; // now called brightness
+const _windowsPaletteKey = 'ls_windows_palette';
 const _colorKey = 'ls_color';
 const _localeKey = 'ls_locale';
 const _portKey = 'ls_port';
@@ -201,6 +202,12 @@ class PersistenceService {
 
   Future<void> setTheme(ThemeMode theme) async {
     await _prefs.setString(_themeKey, theme.name);
+  }
+
+  String? getWindowsPaletteId() => _prefs.getString(_windowsPaletteKey);
+
+  Future<void> setWindowsPaletteId(String id) async {
+    await _prefs.setString(_windowsPaletteKey, id);
   }
 
   ColorMode getColorMode() {

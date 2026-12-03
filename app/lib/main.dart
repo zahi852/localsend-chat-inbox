@@ -6,6 +6,7 @@ import 'package:localsend_app/model/persistence/color_mode.dart';
 import 'package:localsend_app/pages/home_page.dart';
 import 'package:localsend_app/provider/local_ip_provider.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
+import 'package:localsend_app/provider/windows_palette_provider.dart';
 import 'package:localsend_app/theme.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:localsend_app/util/ui/dynamic_colors.dart';
@@ -36,6 +37,8 @@ class LocalSendApp extends StatelessWidget {
     final ref = context.ref;
     final (themeMode, colorMode) = ref.watch(settingsProvider.select((settings) => (settings.theme, settings.colorMode)));
     final dynamicColors = ref.watch(dynamicColorsProvider);
+    final windows = checkPlatform([TargetPlatform.windows]);
+    final windowsPalette = windows ? ref.watch(windowsPaletteProvider) : null;
     return TrayWatcher(
       child: WindowWatcher(
         child: LifeCycleWatcher(
@@ -51,10 +54,11 @@ class LocalSendApp extends StatelessWidget {
               supportedLocales: AppLocaleUtils.supportedLocales,
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               debugShowCheckedModeBanner: false,
-              theme: getTheme(colorMode, Brightness.light, dynamicColors),
-              darkTheme: getTheme(colorMode, Brightness.dark, dynamicColors),
-              themeMode: colorMode == ColorMode.oled ? ThemeMode.dark : themeMode,
-              builder: checkPlatform([TargetPlatform.windows]) ? (context, child) => WindowsFrame(child: child!) : null,
+              theme: getTheme(colorMode, Brightness.light, dynamicColors, windowsPalette: windowsPalette),
+              darkTheme: windows ? null : getTheme(colorMode, Brightness.dark, dynamicColors),
+              themeMode: windows ? ThemeMode.light : (colorMode == ColorMode.oled ? ThemeMode.dark : themeMode),
+              themeAnimationDuration: windows ? Duration.zero : kThemeAnimationDuration,
+              builder: windows ? (context, child) => WindowsFrame(child: child!) : null,
               navigatorKey: Routerino.navigatorKey,
               home: RouterinoHome(
                 builder: () => const HomePage(

@@ -9,6 +9,7 @@ import 'package:localsend_app/pages/language_page.dart';
 import 'package:localsend_app/pages/tabs/settings_tab_controller.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
 import 'package:localsend_app/provider/version_provider.dart';
+import 'package:localsend_app/provider/windows_palette_provider.dart';
 import 'package:localsend_app/theme.dart';
 import 'package:localsend_app/util/device_type_ext.dart';
 import 'package:localsend_app/util/native/autostart_helper.dart';
@@ -21,6 +22,7 @@ import 'package:localsend_app/widget/dialogs/text_field_tv.dart';
 import 'package:localsend_app/widget/labeled_checkbox.dart';
 import 'package:localsend_app/widget/local_send_logo.dart';
 import 'package:localsend_app/widget/responsive_list_view.dart';
+import 'package:localsend_app/windows_palette.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 import 'package:routerino/routerino.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -37,6 +39,7 @@ class SettingsTab extends StatelessWidget {
       provider: settingsTabControllerProvider,
       builder: (context, vm) {
         final ref = context.ref;
+        final windowsPalette = _isWindows ? context.watch(windowsPaletteProvider) : null;
         return ResponsiveListView(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 40),
           children: [
@@ -45,37 +48,55 @@ class SettingsTab extends StatelessWidget {
               child: Text(t.settingsTab.title, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
             ),
             const SizedBox(height: 30),
+            if (windowsPalette != null)
+              _SettingsSection(
+                title: '外观',
+                children: [
+                  for (final palette in WindowsPalette.presets)
+                    RadioListTile<WindowsPalette>(
+                      value: palette,
+                      groupValue: windowsPalette,
+                      title: Text(palette.label),
+                      dense: true,
+                      onChanged: (value) async {
+                        if (value != null) await ref.notifier(windowsPaletteProvider).select(value);
+                      },
+                    ),
+                ],
+              ),
             _SettingsSection(
               title: t.settingsTab.general.title,
               children: [
-                _SettingsEntry(
-                  label: t.settingsTab.general.brightness,
-                  child: CustomDropdownButton<ThemeMode>(
-                    value: vm.settings.theme,
-                    items: vm.themeModes.map((theme) {
-                      return DropdownMenuItem(
-                        value: theme,
-                        alignment: Alignment.center,
-                        child: Text(theme.humanName),
-                      );
-                    }).toList(),
-                    onChanged: (theme) => vm.onChangeTheme(context, theme),
+                if (!_isWindows)
+                  _SettingsEntry(
+                    label: t.settingsTab.general.brightness,
+                    child: CustomDropdownButton<ThemeMode>(
+                      value: vm.settings.theme,
+                      items: vm.themeModes.map((theme) {
+                        return DropdownMenuItem(
+                          value: theme,
+                          alignment: Alignment.center,
+                          child: Text(theme.humanName),
+                        );
+                      }).toList(),
+                      onChanged: (theme) => vm.onChangeTheme(context, theme),
+                    ),
                   ),
-                ),
-                _SettingsEntry(
-                  label: t.settingsTab.general.color,
-                  child: CustomDropdownButton<ColorMode>(
-                    value: vm.settings.colorMode,
-                    items: vm.colorModes.map((colorMode) {
-                      return DropdownMenuItem(
-                        value: colorMode,
-                        alignment: Alignment.center,
-                        child: Text(colorMode.humanName),
-                      );
-                    }).toList(),
-                    onChanged: vm.onChangeColorMode,
+                if (!_isWindows)
+                  _SettingsEntry(
+                    label: t.settingsTab.general.color,
+                    child: CustomDropdownButton<ColorMode>(
+                      value: vm.settings.colorMode,
+                      items: vm.colorModes.map((colorMode) {
+                        return DropdownMenuItem(
+                          value: colorMode,
+                          alignment: Alignment.center,
+                          child: Text(colorMode.humanName),
+                        );
+                      }).toList(),
+                      onChanged: vm.onChangeColorMode,
+                    ),
                   ),
-                ),
                 _ButtonEntry(
                   label: t.settingsTab.general.language,
                   buttonLabel: vm.settings.locale?.humanName ?? t.settingsTab.general.languageOptions.system,
