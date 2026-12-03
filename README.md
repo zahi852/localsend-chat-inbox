@@ -2,6 +2,14 @@
 
 **手机发过来的图，在电脑上像看聊天一样打开，抓住卡片就能拖走。**
 
+## 下载 Windows 成品
+
+**[下载 Windows 64 位安装包（EXE）](https://github.com/zahi852/localsend-chat-inbox/releases/latest/download/LocalSend-Chat-Inbox-1.0.0-windows-x64-setup.exe)** · [便携版（ZIP）](https://github.com/zahi852/localsend-chat-inbox/releases/latest/download/LocalSend-Chat-Inbox-1.0.0-windows-x64-portable.zip) · [发布说明](https://github.com/zahi852/localsend-chat-inbox/releases/latest)
+
+适用于 Windows 10/11 x64。安装包直接双击运行，安装完成后从开始菜单打开。便携版解压整个文件夹，再双击 `localsend_app.exe`。如果电脑已开启原版 LocalSend，先退出它，避免两份程序争用同一个接收端口。
+
+手机和电脑连到同一局域网，用手机端 LocalSend 发一张图，然后从电脑接收卡片把原图拖到桌面。多张图一起发，可以体验整批拖出。
+
 这个项目是从一个每天都会碰到的麻烦开始的。手机刚发来一张照片，我想把它拖进 AI 对话框问个问题，却得先去接收文件夹，在一堆旧图和陌生文件名里找刚到的那一张。
 
 所以我把 Windows 的接收页做成了像 QQ「我的手机」一样的聊天窗口。手机传来的照片、文字、链接和文件按时间排好，新图一到就在底部看到。抓住图片卡片，可以把**原文件**直接拖到桌面、资源管理器，或支持接收文件拖放的 AI 对话框、微信、QQ 等应用。遇到一批图，也可以抓住一张批量卡整批拖走。
@@ -33,23 +41,12 @@
 
 同一张图重新发送时会作为新传输保存。拖到其他应用后，如果对方选择导入或另存，其生成的副本由对方管理。
 
-## 从源码试用
-
-目前仓库提供 Windows 改造版源码。建议使用 Flutter 3.13.9（上游 1.14.0 的 CI 版本），并配置 Windows 桌面构建工具链。详见 [上游 Windows 构建说明](https://github.com/localsend/localsend/blob/v1.14.0/README.md#windows)。
-
-```powershell
-git clone https://github.com/zahi852/localsend-chat-inbox.git
-cd localsend-chat-inbox/app
-flutter pub get
-flutter build windows
-```
-
-打开 Windows 构建输出中的应用，让电脑和手机连接同一局域网。先从手机端发一张图，再试试从接收卡片拖到桌面。多张图一起发，可以体验整批拖出。
-
 **如果它让你少打开几次下载文件夹，欢迎点个 ⭐ Star。** 也欢迎分享你常用的接收场景，或反馈哪些应用接得住拖过去的文件。
 
 ## English
 
 **A chat-style inbox for LocalSend on Windows.** See photos, links, text, and files as they arrive, with received and sent items on opposite sides. Drag the original file straight from its card into File Explorer or another app that accepts file drops. One transfer becomes one expandable batch card, and the resizable composer lets you send text and attachments back to a nearby device.
+
+[Download the Windows installer or portable ZIP](https://github.com/zahi852/localsend-chat-inbox/releases/latest).
 
 Unofficial fork of [LocalSend 1.14.0](https://github.com/localsend/localsend/tree/v1.14.0). Original copyright and MIT terms are in [LICENSE](LICENSE).
