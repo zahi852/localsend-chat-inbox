@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:common/common.dart';
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,10 +23,13 @@ import 'package:localsend_app/util/native/open_file.dart';
 import 'package:localsend_app/util/native/open_folder.dart';
 import 'package:localsend_app/util/native/windows_file_drag.dart';
 import 'package:localsend_app/util/receive_links.dart';
+import 'package:localsend_app/widget/windows_chrome.dart';
+import 'package:localsend_app/windows_palette.dart';
 import 'package:path/path.dart' as p;
 import 'package:refena_flutter/refena_flutter.dart';
 import 'package:routerino/routerino.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:window_manager/window_manager.dart' show DragToMoveArea;
 
 final _batches = ViewProvider((ref) => groupReceiveBatches(ref.watch(receiveHistoryProvider)));
 
@@ -105,57 +109,68 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
     final active = session?.status == SessionStatus.sending;
     final done = active ? session!.files.values.where((file) => file.status == FileStatus.finished).length : 0;
     final total = active ? session!.files.values.where((file) => file.status != FileStatus.skipped).length : 0;
-    final colors = Theme.of(context).colorScheme;
+    final palette = WindowsPalette.of(context);
+    final title = Padding(
+      padding: const EdgeInsets.only(left: 22, right: 5),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('接收', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          Text(
+            vm.serverState == null ? '${vm.aliasSettings} · 离线' : '${vm.serverState!.alias} · 可接收',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: palette.metadata(context),
+          ),
+        ],
+      ),
+    );
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+        SizedBox(
+          height: 52,
           child: Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('接收', style: Theme.of(context).textTheme.titleLarge),
-                    Text(
-                      vm.serverState == null ? '${vm.aliasSettings} · 离线' : '${vm.serverState!.alias} · 可接收',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(tooltip: '打开接收文件夹', onPressed: _openDirectory, icon: const Icon(Icons.folder_open_outlined)),
-              IconButton(
-                tooltip: '管理接收历史',
+              Expanded(child: windowsCustomTitleBar ? DragToMoveArea(child: title) : title),
+              WindowsToolbarButton(label: '打开接收文件夹', onPressed: _openDirectory, icon: Icons.folder_open_outlined),
+              WindowsToolbarButton(
+                label: '管理接收历史',
                 onPressed: () async {
                   await context.push(() => const ReceiveHistoryPage());
                 },
-                icon: const Icon(Icons.history),
+                icon: Icons.history,
               ),
               Tooltip(
                 message: '自动接收',
-                child: Switch(
-                  value: vm.quickSaveSettings,
-                  onChanged: (enabled) async {
-                    await vm.onSetQuickSave(context, enabled);
-                  },
+                child: Semantics(
+                  label: '自动接收',
+                  child: CupertinoSwitch(
+                    value: vm.quickSaveSettings,
+                    activeColor: const Color(0xFF30D158),
+                    trackColor: palette.card,
+                    onChanged: (enabled) => unawaited(vm.onSetQuickSave(context, enabled)),
+                  ),
                 ),
               ),
+              if (windowsCustomTitleBar) const WindowsTitleControls(),
+              const SizedBox(width: 9),
             ],
           ),
         ),
-        if (active) LinearProgressIndicator(value: total == 0 || done == 0 ? null : done / total, semanticsLabel: '正在接收 $done / $total'),
-        if (!saveToHistory) const Padding(padding: EdgeInsets.all(8), child: Text('接收历史已关闭。开启后，新接收内容会出现在这里。')),
         const Divider(height: 1),
+        if (active)
+          LinearProgressIndicator(
+            value: total == 0 || done == 0 ? null : done / total,
+            color: palette.muted,
+            semanticsLabel: '正在接收 $done / $total',
+          ),
+        if (!saveToHistory) const Padding(padding: EdgeInsets.all(8), child: Text('接收历史已关闭。开启后，新接收内容会出现在这里。')),
         Expanded(
           child: ChatComposerSplit(
             timeline: ColoredBox(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Color.alphaBlend(Colors.black.withOpacity(.17), colors.surface)
-                  : Color.alphaBlend(colors.primary.withOpacity(.035), colors.surface),
+              color: palette.canvas,
               child: ReceiveTimeline(batches: batches, buildEntry: _entryCard),
             ),
             composer: const ChatComposer(),
@@ -165,9 +180,9 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
     );
   }
 
-  Widget _entryCard(BuildContext context, List<ReceiveHistoryEntry> entries) {
+  Widget _entryCard(BuildContext context, List<ReceiveHistoryEntry> entries, bool showDevice) {
     final first = entries.first;
-    final colors = Theme.of(context).colorScheme;
+    final palette = WindowsPalette.of(context);
     final outgoing = first.outgoing == true;
     final message = entries.where((entry) => entry.message != null).firstOrNull?.message;
     final files = message == null ? entries : entries.where((entry) => entry.message == null).toList();
@@ -178,29 +193,31 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
       DeviceType.headless || DeviceType.server => Icons.dns_outlined,
       null => Icons.devices_other_outlined,
     };
-    final palette = [colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer];
-    final paletteIndex = first.senderAlias.codeUnits.fold(0, (sum, unit) => sum + unit) % palette.length;
-    final avatar = Tooltip(
-      message: first.senderAlias,
-      child: SizedBox(
-        width: 36,
-        height: 36,
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: palette[paletteIndex], borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, size: 19, color: colors.onSurface),
-        ),
-      ),
-    );
+    final avatar = showDevice
+        ? Tooltip(
+            message: first.senderAlias,
+            child: SizedBox(
+              width: 29,
+              height: 29,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: palette.card, borderRadius: BorderRadius.circular(8)),
+                child: Icon(icon, size: 16, color: palette.muted),
+              ),
+            ),
+          )
+        : const SizedBox(width: 29);
     final content = Flexible(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 635),
         child: Column(
           crossAxisAlignment: outgoing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Text(outgoing ? '发给 ${first.senderAlias}' : first.senderAlias,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelSmall),
-            const SizedBox(height: 4),
-            if (message != null) _TextBubble(message: message),
+            if (showDevice) ...[
+              Text(outgoing ? '发给 ${first.senderAlias}' : first.senderAlias,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: palette.metadata(context)),
+              const SizedBox(height: 5),
+            ],
+            if (message != null) _TextBubble(message: message, outgoing: outgoing),
             if (message != null && files.isNotEmpty) const SizedBox(height: 6),
             if (files.length == 1)
               _fileTile(files.single, singleImage: true)
@@ -232,6 +249,7 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
         final available = _available(path);
         final isImage = entry.fileType == FileType.image;
         final outgoing = entry.outgoing == true;
+        final palette = WindowsPalette.of(context);
         final status = available || (outgoing && path == null) ? (outgoing ? '已发送' : '已接收') : '文件已移除';
         void open() => unawaited(_openReceived(entry));
         if (available && isImage && singleImage) {
@@ -250,15 +268,20 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
                       right: 0,
                       child: IgnorePointer(
                         child: ColoredBox(
-                          color: Colors.black.withOpacity(.68),
+                          color: Colors.black.withOpacity(.62),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(entry.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
-                                Text('${entry.fileSize.asReadableFileSize} · $status', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                              ],
+                            child: Tooltip(
+                              message: '${entry.fileName} · $status',
+                              child: Text.rich(
+                                TextSpan(children: [
+                                  TextSpan(text: entry.fileName, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                  TextSpan(text: '  ·  ${entry.fileSize.asReadableFileSize}', style: const TextStyle(color: Colors.white70)),
+                                ]),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: palette.metadata(context)?.copyWith(color: Colors.white),
+                              ),
                             ),
                           ),
                         ),
@@ -271,7 +294,6 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
           );
         }
 
-        final colors = Theme.of(context).colorScheme;
         return _DragHandle(
           onDrag: available ? () => unawaited(_drag([entry])) : null,
           child: ConstrainedBox(
@@ -293,18 +315,18 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(entry.fileName, maxLines: 2, overflow: TextOverflow.ellipsis),
+                            Text(entry.fileName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500)),
                             const SizedBox(height: 3),
                             Text(
                               '${entry.fileSize.asReadableFileSize} · $status',
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                              style: palette.metadata(context),
                             ),
                           ],
                         ),
                       ),
                       if (available)
-                        IconButton(
-                          tooltip: '打开所在文件夹',
+                        WindowsToolbarButton(
+                          label: '打开所在文件夹',
                           onPressed: () async {
                             if (!_available(path)) {
                               _refreshFiles.value++;
@@ -317,9 +339,9 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
                               if (mounted) _show('无法打开所在文件夹');
                             }
                           },
-                          icon: const Icon(Icons.folder_open_outlined, size: 17),
+                          icon: Icons.folder_open_outlined,
                         ),
-                      Icon(available || (outgoing && path == null) ? _fileIcon(entry) : Icons.hide_source_outlined, size: 30, color: colors.primary),
+                      Icon(available || (outgoing && path == null) ? _fileIcon(entry) : Icons.hide_source_outlined, size: 24, color: palette.muted),
                     ],
                   ),
                 ),
@@ -395,13 +417,14 @@ IconData _fileIcon(ReceiveHistoryEntry entry) {
 
 class _BubbleSurface extends StatelessWidget {
   final Widget child;
-  const _BubbleSurface({required this.child});
+  final bool outgoing;
+  const _BubbleSurface({required this.child, this.outgoing = false});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final palette = WindowsPalette.of(context);
     return Material(
-      color: Color.alphaBlend(colors.onSurface.withOpacity(.055), colors.surface),
+      color: outgoing ? palette.blue : palette.card,
       borderRadius: BorderRadius.circular(13),
       child: child,
     );
@@ -410,7 +433,8 @@ class _BubbleSurface extends StatelessWidget {
 
 class _TextBubble extends StatefulWidget {
   final String message;
-  const _TextBubble({required this.message});
+  final bool outgoing;
+  const _TextBubble({required this.message, required this.outgoing});
 
   @override
   State<_TextBubble> createState() => _TextBubbleState();
@@ -467,9 +491,11 @@ class _TextBubbleState extends State<_TextBubble> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final linkStyle = TextStyle(color: colors.primary, decoration: TextDecoration.underline, decorationColor: colors.primary);
+    final palette = WindowsPalette.of(context);
+    final ink = widget.outgoing ? palette.blueInk : palette.text;
+    final linkStyle = TextStyle(color: ink, decoration: TextDecoration.underline);
     return _BubbleSurface(
+      outgoing: widget.outgoing,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 3, 3, 3),
         child: Row(
@@ -488,11 +514,13 @@ class _TextBubbleState extends State<_TextBubble> {
                       ),
                   ],
                 ),
+                style: TextStyle(color: ink),
               ),
             ),
             IconButton(
               tooltip: '复制整条消息',
               visualDensity: VisualDensity.compact,
+              color: widget.outgoing ? ink : palette.muted,
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: widget.message));
               },
@@ -576,7 +604,7 @@ class _BatchCardState extends State<_BatchCard> {
   @override
   Widget build(BuildContext context) {
     final entries = widget.entries;
-    final colors = Theme.of(context).colorScheme;
+    final palette = WindowsPalette.of(context);
     final existing = _existing;
     final outgoing = entries.first.outgoing == true;
     final missing = existing == null ? 0 : entries.where((item) => (!outgoing || item.path != null) && !existing.contains(item.path)).length;
@@ -587,87 +615,94 @@ class _BatchCardState extends State<_BatchCard> {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 490),
       child: _BubbleSurface(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _DragHandle(
-              onDrag: existing == null || existing.isEmpty ? null : () => unawaited(widget.onDrag(entries)),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 7, 5, 11),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(allMissing ? Icons.hide_source_outlined : Icons.drag_indicator, color: colors.primary),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _DragHandle(
+                onDrag: existing == null || existing.isEmpty ? null : () => unawaited(widget.onDrag(entries)),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 7, 5, 11),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(allMissing ? Icons.hide_source_outlined : Icons.drag_indicator, size: 19, color: palette.muted),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('共 ${entries.length} 个文件', style: const TextStyle(fontWeight: FontWeight.w500)),
+                                Text(
+                                  '$size · ${allMissing ? '文件已移除' : missing == 0 ? (outgoing ? '已发送' : '已接收') : '$missing 个文件已移除'}',
+                                  style: palette.metadata(context),
+                                ),
+                                if (existing?.isNotEmpty == true) Text('按住此卡片整批拖出', style: palette.metadata(context)),
+                              ],
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => setState(() => _expanded = !_expanded),
+                            style: TextButton.styleFrom(foregroundColor: palette.text),
+                            icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 17),
+                            label: Text(_expanded ? '收起' : '展开'),
+                          ),
+                        ],
+                      ),
+                      if (allMissing)
+                        TextButton(onPressed: widget.onMissing, child: const Text('查看状态'))
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3, left: 2),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
                             children: [
-                              Text('共 ${entries.length} 个文件'),
-                              Text(
-                                '$size · ${allMissing ? '文件已移除' : missing == 0 ? (outgoing ? '已发送' : '已接收') : '$missing 个文件已移除'}',
-                                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-                              ),
+                              for (final entry in leading)
+                                if (entry.fileType == FileType.image && (!outgoing || entry.path != null))
+                                  widget.thumbnail(entry.path, 62, 55)
+                                else
+                                  SizedBox(
+                                    width: 56,
+                                    height: 55,
+                                    child: Tooltip(
+                                      message: entry.fileName,
+                                      child: ColoredBox(
+                                        color: palette.line,
+                                        child: Icon(existing?.contains(entry.path) == false ? Icons.hide_source_outlined : _fileIcon(entry),
+                                            color: palette.muted),
+                                      ),
+                                    ),
+                                  ),
                             ],
                           ),
                         ),
-                        TextButton.icon(
-                          onPressed: () => setState(() => _expanded = !_expanded),
-                          icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 17),
-                          label: Text(_expanded ? '收起' : '展开'),
-                        ),
-                      ],
-                    ),
-                    if (allMissing)
-                      TextButton(onPressed: widget.onMissing, child: const Text('查看状态'))
-                    else
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3, left: 2),
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final entry in leading)
-                              if (entry.fileType == FileType.image && (!outgoing || entry.path != null))
-                                widget.thumbnail(entry.path, 62, 55)
-                              else
-                                SizedBox(
-                                  width: 56,
-                                  height: 55,
-                                  child: Tooltip(
-                                    message: entry.fileName,
-                                    child: ColoredBox(
-                                      color: colors.onSurface.withOpacity(.06),
-                                      child: Icon(existing?.contains(entry.path) == false ? Icons.hide_source_outlined : _fileIcon(entry),
-                                          color: colors.primary),
-                                    ),
-                                  ),
-                                ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            if (_expanded)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(7, 0, 7, 7),
-                child: SizedBox(
-                  height: math.min(entries.length * 72.0, 340),
-                  child: ListView.separated(
-                    primary: false,
-                    itemCount: entries.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, index) => widget.fileTile(entries[index]),
+                    ],
                   ),
                 ),
               ),
-          ],
+              if (_expanded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(7, 0, 7, 7),
+                  child: SizedBox(
+                    height: math.min(entries.length * 72.0, 340),
+                    child: ListView.separated(
+                      primary: false,
+                      itemCount: entries.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, index) => widget.fileTile(entries[index]),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

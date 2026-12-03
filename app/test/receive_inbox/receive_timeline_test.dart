@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:localsend_app/model/persistence/receive_history_entry.dart';
 import 'package:localsend_app/pages/tabs/receive_timeline.dart';
 
-List<ReceiveHistoryEntry> _message(int index) => [
+List<ReceiveHistoryEntry> _message(int index, {String device = '验收设备', bool outgoing = false}) => [
       ReceiveHistoryEntry(
         id: '$index',
         sessionId: '$index',
@@ -13,8 +13,9 @@ List<ReceiveHistoryEntry> _message(int index) => [
         path: null,
         savedToGallery: false,
         fileSize: 0,
-        senderAlias: '验收设备',
+        senderAlias: device,
         timestamp: DateTime.utc(2026, 12, 3, 12, index),
+        outgoing: outgoing,
       ),
     ];
 
@@ -25,7 +26,10 @@ Widget _page(List<List<ReceiveHistoryEntry>> messages) => MaterialApp(
           height: 300,
           child: ReceiveTimeline(
             batches: messages,
-            buildEntry: (_, entries) => SizedBox(height: 50, child: Text(entries.first.fileName)),
+            buildEntry: (_, entries, showDevice) => SizedBox(
+              height: 50,
+              child: Text(entries.first.fileName, key: ValueKey('device-${entries.first.id}-$showDevice')),
+            ),
           ),
         ),
       ),
@@ -35,6 +39,15 @@ ScrollPosition _position(WidgetTester tester) => tester.widget<CustomScrollView>
 
 void main() {
   final history = List.generate(20, (index) => _message(20 - index));
+
+  testWidgets('only the first consecutive message has a device label', (tester) async {
+    await tester.pumpWidget(_page([_message(4, outgoing: true), _message(3), _message(2), _message(1, device: '另一台设备')]));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('device-1-true')), findsOneWidget);
+    expect(find.byKey(const ValueKey('device-2-true')), findsOneWidget);
+    expect(find.byKey(const ValueKey('device-3-false')), findsOneWidget);
+    expect(find.byKey(const ValueKey('device-4-true')), findsOneWidget);
+  });
 
   testWidgets('new messages move into view when already at the bottom', (tester) async {
     await tester.pumpWidget(_page(history));

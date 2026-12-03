@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:localsend_app/windows_palette.dart';
 
 class ChatComposerSplit extends StatefulWidget {
   final Widget timeline;
@@ -24,7 +25,7 @@ class _ChatComposerSplitState extends State<ChatComposerSplit> {
           final minimum = math.min(130.0, maximum);
           final preferred = (constraints.maxHeight * .28).clamp(160.0, 180.0);
           final height = (_requestedHeight ?? preferred).clamp(minimum, maximum).toDouble();
-          final colors = Theme.of(context).colorScheme;
+          final palette = WindowsPalette.of(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -48,14 +49,14 @@ class _ChatComposerSplitState extends State<ChatComposerSplit> {
                     onVerticalDragEnd: (_) => setState(() => _resizing = false),
                     onVerticalDragCancel: () => setState(() => _resizing = false),
                     child: ColoredBox(
-                      color: colors.surface,
+                      color: palette.canvas,
                       child: SizedBox(
                         height: 7,
                         child: Center(
                           child: Divider(
                             height: 1,
                             thickness: 1,
-                            color: _hovering || _resizing ? colors.primary.withOpacity(.65) : colors.outline.withOpacity(.38),
+                            color: _hovering || _resizing ? palette.muted.withOpacity(.45) : palette.line,
                           ),
                         ),
                       ),

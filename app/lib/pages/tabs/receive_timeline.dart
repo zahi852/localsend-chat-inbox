@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:localsend_app/model/persistence/receive_batches.dart';
 import 'package:localsend_app/model/persistence/receive_history_entry.dart';
+import 'package:localsend_app/windows_palette.dart';
 
 class ReceiveTimeline extends StatefulWidget {
   final List<List<ReceiveHistoryEntry>> batches;
-  final Widget Function(BuildContext, List<ReceiveHistoryEntry>) buildEntry;
+  final Widget Function(BuildContext, List<ReceiveHistoryEntry>, bool showDevice) buildEntry;
 
   const ReceiveTimeline({required this.batches, required this.buildEntry, super.key});
 
@@ -83,14 +84,20 @@ class _ReceiveTimelineState extends State<ReceiveTimeline> {
         (context, laneIndex) {
           final index = indices[laneIndex];
           final entries = batches[index];
-          final previous = index + 1 < batches.length ? batches[index + 1].first.timestamp : null;
+          final first = entries.first;
+          final previous = index + 1 < batches.length ? batches[index + 1].first : null;
+          final showTime = showReceiveTime(first.timestamp, previous?.timestamp);
+          final showDevice = showTime ||
+              first.senderAlias != previous?.senderAlias ||
+              first.senderDeviceType != previous?.senderDeviceType ||
+              (first.outgoing == true) != (previous?.outgoing == true);
           return Padding(
             key: ValueKey(receiveBatchKey(entries.first)),
-            padding: const EdgeInsets.fromLTRB(16, 5, 16, 11),
+            padding: EdgeInsets.fromLTRB(22, showDevice ? 8 : 2, 22, showDevice ? 10 : 7),
             child: Column(
               children: [
-                if (showReceiveTime(entries.first.timestamp, previous)) _timePill(context, entries.first.timestamp),
-                widget.buildEntry(context, entries),
+                if (showTime) _timeLabel(context, first.timestamp),
+                widget.buildEntry(context, entries, showDevice),
               ],
             ),
           );
@@ -101,23 +108,16 @@ class _ReceiveTimelineState extends State<ReceiveTimeline> {
     );
   }
 
-  Widget _timePill(BuildContext context, DateTime timestamp) {
+  Widget _timeLabel(BuildContext context, DateTime timestamp) {
     final time = timestamp.toLocal();
     final now = DateTime.now();
     final sameDay = time.year == now.year && time.month == now.month && time.day == now.day;
     final hours = time.hour.toString().padLeft(2, '0');
     final minutes = time.minute.toString().padLeft(2, '0');
     final text = sameDay ? '$hours:$minutes' : '${time.month}月${time.day}日 $hours:$minutes';
-    final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: colors.onSurface.withOpacity(.075), borderRadius: BorderRadius.circular(16)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-          child: Text(text, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Text(text, style: WindowsPalette.of(context).metadata(context)),
     );
   }
 }

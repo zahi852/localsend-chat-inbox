@@ -5,6 +5,7 @@ import 'package:localsend_app/model/persistence/color_mode.dart';
 import 'package:localsend_app/provider/device_info_provider.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:localsend_app/util/ui/dynamic_colors.dart';
+import 'package:localsend_app/windows_palette.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 import 'package:yaru/yaru.dart' as yaru;
 
@@ -14,11 +15,13 @@ final _borderRadius = BorderRadius.circular(5);
 double get desktopPaddingFix => checkPlatformIsDesktop() ? 8 : 0;
 
 ThemeData getTheme(ColorMode colorMode, Brightness brightness, DynamicColors? dynamicColors) {
-  if (colorMode == ColorMode.yaru) {
+  final windows = checkPlatform([TargetPlatform.windows]);
+  if (!windows && colorMode == ColorMode.yaru) {
     return _getYaruTheme(brightness);
   }
 
-  final colorScheme = _determineColorScheme(colorMode, brightness, dynamicColors);
+  final palette = WindowsPalette(brightness);
+  final colorScheme = windows ? palette.scheme() : _determineColorScheme(colorMode, brightness, dynamicColors);
 
   final lightInputBorder = OutlineInputBorder(
     borderSide: BorderSide(color: colorScheme.secondaryContainer),
@@ -32,7 +35,7 @@ ThemeData getTheme(ColorMode colorMode, Brightness brightness, DynamicColors? dy
 
   // https://github.com/localsend/localsend/issues/52
   final String? fontFamily;
-  if (checkPlatform([TargetPlatform.windows])) {
+  if (windows) {
     fontFamily = switch (LocaleSettings.currentLocale) {
       AppLocale.ja => 'Yu Gothic UI',
       AppLocale.ko => 'Malgun Gothic',
@@ -47,6 +50,10 @@ ThemeData getTheme(ColorMode colorMode, Brightness brightness, DynamicColors? dy
   return ThemeData(
     colorScheme: colorScheme,
     useMaterial3: true,
+    scaffoldBackgroundColor: windows ? palette.canvas : null,
+    cardColor: windows ? palette.card : null,
+    dividerTheme: windows ? DividerThemeData(color: palette.line, thickness: 1) : null,
+    appBarTheme: windows ? AppBarTheme(backgroundColor: palette.canvas, surfaceTintColor: Colors.transparent, elevation: 0) : null,
     navigationBarTheme: colorScheme.brightness == Brightness.dark
         ? NavigationBarThemeData(
             iconTheme: MaterialStateProperty.all(const IconThemeData(color: Colors.white)),

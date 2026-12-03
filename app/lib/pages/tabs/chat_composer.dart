@@ -22,6 +22,8 @@ import 'package:localsend_app/util/device_type_ext.dart';
 import 'package:localsend_app/util/native/pick_directory_path.dart';
 import 'package:localsend_app/widget/dialogs/address_input_dialog.dart';
 import 'package:localsend_app/widget/dialogs/favorite_dialog.dart';
+import 'package:localsend_app/widget/windows_chrome.dart';
+import 'package:localsend_app/windows_palette.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 import 'package:routerino/routerino.dart';
@@ -288,19 +290,40 @@ class _ChatComposerState extends State<ChatComposer> {
     );
     final scanning = context.watch(nearbyDevicesProvider.select((state) => state.runningFavoriteScan || state.runningIps.isNotEmpty));
     final theme = Theme.of(context);
+    final palette = WindowsPalette.of(context);
 
-    Widget tool(IconData icon, String label, VoidCallback? action) => IconButton(
-          tooltip: label,
-          onPressed: action,
-          icon: Icon(icon, size: 18),
+    Widget tool(IconData icon, String label, VoidCallback? action) => WindowsToolbarButton(icon: icon, label: label, onPressed: action);
+
+    Widget deviceChip(Device device) {
+      final selected = target != null && chatDeviceKey(device) == chatDeviceKey(target);
+      final favorite = vm.favoriteDevices.firstWhereOrNull((item) => item.fingerprint == device.fingerprint);
+      return Padding(
+        padding: const EdgeInsets.only(right: 5),
+        child: ChoiceChip(
+          avatar: selected
+              ? Icon(Icons.circle, size: 7, color: palette.blue)
+              : Icon(favorite == null ? device.deviceType.icon : Icons.favorite_border, size: 14, color: palette.muted),
+          label: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 172),
+            child: Text(favorite?.alias ?? device.alias, overflow: TextOverflow.ellipsis),
+          ),
+          selected: selected,
+          showCheckmark: false,
+          backgroundColor: Colors.transparent,
+          selectedColor: palette.selected,
+          side: BorderSide(color: selected ? palette.blue.withOpacity(.28) : palette.line),
+          shape: const StadiumBorder(),
+          labelStyle: TextStyle(color: selected ? palette.blue : palette.text, fontWeight: FontWeight.w500),
           visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.all(6),
-          constraints: const BoxConstraints(minWidth: 33, minHeight: 31),
-        );
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          onSelected: (_) => _select(device, manual: identical(device, _manualDevice)),
+        ),
+      );
+    }
 
     final guidance = target == null ? (devices.isEmpty ? '暂无设备，可手动指定' : '请先点选目标设备') : null;
     return Material(
-      color: theme.colorScheme.surface,
+      color: palette.canvas,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxHeight < 153;
@@ -308,7 +331,7 @@ class _ChatComposerState extends State<ChatComposer> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 4 : 10),
+                padding: EdgeInsets.symmetric(horizontal: 22, vertical: compact ? 4 : 10),
                 child: Row(
                   children: [
                     tool(Icons.attach_file, '添加文件', () => unawaited(_pick(false))),
@@ -330,7 +353,7 @@ class _ChatComposerState extends State<ChatComposer> {
                 SizedBox(
                   height: compact ? 29 : 33,
                   child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
                     scrollDirection: Axis.horizontal,
                     itemCount: draft.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 5),
@@ -360,7 +383,7 @@ class _ChatComposerState extends State<ChatComposer> {
                 ),
               ),
               Padding(
-                padding: EdgeInsets.fromLTRB(16, 3, 16, compact ? 5 : 9),
+                padding: EdgeInsets.fromLTRB(22, 3, 22, compact ? 5 : 9),
                 child: Row(
                   children: [
                     Expanded(
@@ -372,29 +395,7 @@ class _ChatComposerState extends State<ChatComposer> {
                                 scrollDirection: Axis.horizontal,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (final device in devices)
-                                      Padding(
-                                        padding: const EdgeInsets.only(right: 5),
-                                        child: ChoiceChip(
-                                          avatar: vm.favoriteDevices.any((item) => item.fingerprint == device.fingerprint)
-                                              ? const Icon(Icons.favorite, size: 16)
-                                              : Icon(device.deviceType.icon, size: 17),
-                                          label: ConstrainedBox(
-                                            constraints: const BoxConstraints(maxWidth: 172),
-                                            child: Text(
-                                              vm.favoriteDevices.firstWhereOrNull((item) => item.fingerprint == device.fingerprint)?.alias ??
-                                                  device.alias,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                          selected: target != null && chatDeviceKey(device) == chatDeviceKey(target),
-                                          visualDensity: VisualDensity.compact,
-                                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                          onSelected: (_) => _select(device, manual: identical(device, _manualDevice)),
-                                        ),
-                                      ),
-                                  ],
+                                  children: devices.map(deviceChip).toList(),
                                 ),
                               ),
                             ),
@@ -427,7 +428,16 @@ class _ChatComposerState extends State<ChatComposer> {
                             onPressed: !_sending && target != null && (value.text.trim().isNotEmpty || draft.isNotEmpty)
                                 ? () => unawaited(_send(target))
                                 : null,
-                            style: FilledButton.styleFrom(minimumSize: const Size(72, 33), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(72, 33),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: palette.blue,
+                              foregroundColor: palette.blueInk,
+                              disabledBackgroundColor: palette.card,
+                              disabledForegroundColor: palette.muted,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                              animationDuration: const Duration(milliseconds: 180),
+                            ),
                             child: const Text('发送'),
                           ),
                         ),
