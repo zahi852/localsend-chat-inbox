@@ -15,6 +15,9 @@ class ReceiveHistoryEntry with ReceiveHistoryEntryMappable {
   final int fileSize;
   final String senderAlias;
   final DateTime timestamp;
+  final String? sessionId;
+  final String? message;
+  final DeviceType? senderDeviceType;
 
   const ReceiveHistoryEntry({
     required this.id,
@@ -25,6 +28,9 @@ class ReceiveHistoryEntry with ReceiveHistoryEntryMappable {
     required this.fileSize,
     required this.senderAlias,
     required this.timestamp,
+    this.sessionId,
+    this.message,
+    this.senderDeviceType,
   });
 
   /// Format string using the intl package.

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:common/common.dart';
 import 'package:flutter/foundation.dart';
+import 'package:localsend_app/model/persistence/receive_history_entry.dart';
 import 'package:localsend_app/model/state/send/send_session_state.dart';
 import 'package:localsend_app/model/state/server/receive_session_state.dart';
 import 'package:localsend_app/model/state/server/receiving_file.dart';
@@ -40,8 +41,11 @@ final _logger = Logger('ReceiveController');
 /// Handles all requests for receiving files.
 class ReceiveController {
   final ServerUtils server;
+  String? _windowsQuickSessionId;
 
   ReceiveController(this.server);
+
+  bool get _windowsInbox => checkPlatform([TargetPlatform.windows]);
 
   /// Installs all routes for receiving files.
   void installRoutes({
@@ -85,11 +89,11 @@ class ReceiveController {
       return _uploadHandler(request: request, v2: true);
     });
 
-    router.post(ApiRoute.cancel.v1, (Request request) {
+    router.post(ApiRoute.cancel.v1, (Request request) async {
       return _cancelHandler(request: request, v2: false);
     });
 
-    router.post(ApiRoute.cancel.v2, (Request request) {
+    router.post(ApiRoute.cancel.v2, (Request request) async {
       return _cancelHandler(request: request, v2: true);
     });
 
@@ -193,6 +197,9 @@ class ReceiveController {
     final destinationDir = settings.destination ?? await getDefaultDestinationDirectory();
     final cacheDir = await getCacheDirectory();
     final sessionId = _uuid.v4();
+    if (server.getState().session != null) {
+      return server.responseJson(409, message: 'Blocked by another session');
+    }
 
     _logger.info('Session Id: $sessionId');
     _logger.info('Destination Directory: $destinationDir');
@@ -227,7 +234,15 @@ class ReceiveController {
       ),
     );
 
-    final quickSave = settings.quickSave && server.getState().session?.message == null;
+    final incomingSession = server.getState().session!;
+    final message = incomingSession.message;
+    if (_windowsInbox && settings.quickSave && settings.saveToHistory && message != null) {
+      await _recordWindowsBatch(incomingSession, message: message);
+      closeSession();
+      return server.responseJson(204);
+    }
+
+    final quickSave = settings.quickSave && message == null;
     final Map<String, String>? selection;
     if (quickSave) {
       // accept all files
@@ -259,6 +274,9 @@ class ReceiveController {
     if (selection.isEmpty) {
       // nothing selected, send this to sender and close session
       // This usually happens for message transfers
+      if (_windowsInbox && message != null) {
+        await _recordWindowsBatch(incomingSession, message: message);
+      }
       closeSession();
       return server.responseJson(204);
     }
@@ -292,7 +310,9 @@ class ReceiveController {
       },
     );
 
-    if (quickSave) {
+    if (quickSave && _windowsInbox) {
+      _windowsQuickSessionId = sessionId;
+    } else if (quickSave) {
       // ignore: use_build_context_synchronously, unawaited_futures
       Routerino.context.pushImmediately(() => ProgressPage(
             showAppBar: false,
@@ -417,7 +437,7 @@ class ReceiveController {
           }
         },
       );
-      if (server.getState().session == null || server.getState().session!.status != SessionStatus.sending) {
+      if (server.getState().session?.sessionId != receiveState.sessionId || server.getState().session?.status != SessionStatus.sending) {
         return server.responseJson(500, message: 'Server is in invalid state');
       }
       server.setState(
@@ -433,19 +453,24 @@ class ReceiveController {
       );
 
       // Track it in history
-      await server.ref.redux(receiveHistoryProvider).dispatchAsync(AddHistoryEntryAction(
-            entryId: fileId,
-            fileName: receivingFile.desiredName!,
-            fileType: receivingFile.file.fileType,
-            path: saveToGallery ? null : destinationPath,
-            savedToGallery: saveToGallery,
-            fileSize: receivingFile.file.size,
-            senderAlias: receiveState.senderAlias,
-            timestamp: DateTime.now().toUtc(),
-          ));
+      if (!_windowsInbox) {
+        await server.ref.redux(receiveHistoryProvider).dispatchAsync(AddHistoryEntryAction(
+              entryId: fileId,
+              fileName: receivingFile.desiredName!,
+              fileType: receivingFile.file.fileType,
+              path: saveToGallery ? null : destinationPath,
+              savedToGallery: saveToGallery,
+              fileSize: receivingFile.file.size,
+              senderAlias: receiveState.senderAlias,
+              timestamp: DateTime.now().toUtc(),
+            ));
+      }
 
       _logger.info('Saved ${receivingFile.file.fileName}.');
     } catch (e, st) {
+      if (server.getStateOrNull()?.session?.sessionId != receiveState.sessionId) {
+        return server.responseJson(500, message: 'Session no longer active');
+      }
       server.setState(
         (oldState) => oldState?.copyWith(
           session: oldState.session?.fileFinished(
@@ -467,6 +492,7 @@ class ReceiveController {
         );
 
     final session = server.getState().session!;
+    final fileSaved = session.files[fileId]?.status == FileStatus.finished;
     if (session.status == SessionStatus.sending &&
         session.files.values.every((f) => f.status == FileStatus.finished || f.status == FileStatus.skipped || f.status == FileStatus.failed)) {
       final hasError = session.files.values.any((f) => f.status == FileStatus.failed);
@@ -478,7 +504,12 @@ class ReceiveController {
           ),
         ),
       );
-      if (server.ref.read(settingsProvider).quickSave && server.getState().session?.message == null) {
+      if (_windowsInbox) {
+        await _recordWindowsBatch(session);
+        if (_windowsQuickSessionId == session.sessionId && server.getStateOrNull()?.session?.sessionId == session.sessionId) {
+          closeSession();
+        }
+      } else if (server.ref.read(settingsProvider).quickSave && server.getState().session?.message == null) {
         // close the session **after** return of the response
         Future.delayed(Duration.zero, () {
           closeSession();
@@ -489,15 +520,13 @@ class ReceiveController {
       _logger.info('Received all files.');
     }
 
-    return server.getState().session?.files[fileId]?.status == FileStatus.finished
-        ? server.responseJson(200)
-        : server.responseJson(500, message: 'Could not save file');
+    return fileSaved ? server.responseJson(200) : server.responseJson(500, message: 'Could not save file');
   }
 
-  Response _cancelHandler({
+  Future<Response> _cancelHandler({
     required Request request,
     required bool v2,
-  }) {
+  }) async {
     final receiveSession = server.getState().session;
     if (receiveSession != null) {
       // We are currently receiving files.
@@ -527,6 +556,12 @@ class ReceiveController {
       }
 
       _cancelBySender(server);
+      if (_windowsInbox && currentStatus == SessionStatus.sending) {
+        await _recordWindowsBatch(receiveSession);
+        if (_windowsQuickSessionId == receiveSession.sessionId && server.getStateOrNull()?.session?.sessionId == receiveSession.sessionId) {
+          closeSession();
+        }
+      }
       return server.responseJson(200);
     } else {
       // We are not receiving files so we may be sending files.
@@ -648,7 +683,13 @@ class ReceiveController {
       _logger.warning('Failed to notify sender', e);
     }
 
-    closeSession();
+    if (_windowsInbox && session.status == SessionStatus.sending) {
+      server.setState((oldState) => oldState?.copyWith(
+            session: oldState.session?.copyWith(status: SessionStatus.canceledByReceiver),
+          ));
+      await _recordWindowsBatch(session);
+    }
+    if (server.getStateOrNull()?.session?.sessionId == session.sessionId) closeSession();
 
     // TODO: cancel incoming requests (https://github.com/dart-lang/shelf/issues/319)
     // restartServer(alias: tempState.alias, port: tempState.port);
@@ -660,12 +701,39 @@ class ReceiveController {
       return;
     }
 
+    if (_windowsQuickSessionId == sessionId) _windowsQuickSessionId = null;
     server.setState(
       (oldState) => oldState?.copyWith(
         session: null,
       ),
     );
     server.ref.notifier(progressProvider).removeSession(sessionId);
+  }
+
+  Future<void> _recordWindowsBatch(ReceiveSessionState session, {String? message}) async {
+    final time = DateTime.now().toUtc();
+    final entries = [
+      for (final file in session.files.values)
+        if (message != null || file.status == FileStatus.finished)
+          ReceiveHistoryEntry(
+            id: '${session.sessionId}:${file.file.id}',
+            sessionId: session.sessionId,
+            fileName: file.desiredName ?? file.file.fileName,
+            fileType: file.file.fileType,
+            path: file.path,
+            savedToGallery: file.savedToGallery,
+            fileSize: file.file.size,
+            senderAlias: session.senderAlias,
+            senderDeviceType: session.sender.deviceType,
+            timestamp: time,
+            message: message,
+          ),
+    ];
+    try {
+      await server.ref.redux(receiveHistoryProvider).dispatchAsync(AddReceiveBatchAction(entries));
+    } catch (error, stackTrace) {
+      _logger.warning('Could not save receive history', error, stackTrace);
+    }
   }
 }
 

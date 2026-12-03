@@ -22,6 +22,7 @@ dependencies:
   device_info_plus: 9.1.2
   dio: 5.4.1
   dynamic_color: 1.6.9
+  ffi: 2.1.0
   file_picker: 6.1.1
   file_selector: 1.0.3
   flutter:
@@ -71,6 +72,7 @@ dependencies:
   uuid: 3.0.7
   wakelock_plus: 1.1.4
   wechat_assets_picker: 8.8.1+1
+  win32: 5.1.1
   window_manager: 0.3.8
   yaru: 1.2.2
 
@@ -79,6 +81,8 @@ dev_dependencies:
   dart_mappable_builder: 4.2.0
   flutter_gen_runner: 5.3.2
   flutter_lints: 3.0.1
+  flutter_test:
+    sdk: flutter
   mockito: 5.4.4
   msix: 3.16.7
   refena_inspector: 1.2.0

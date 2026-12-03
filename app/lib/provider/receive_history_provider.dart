@@ -1,4 +1,5 @@
 import 'package:common/common.dart';
+import 'package:localsend_app/model/persistence/receive_batches.dart';
 import 'package:localsend_app/model/persistence/receive_history_entry.dart';
 import 'package:localsend_app/provider/persistence_provider.dart';
 import 'package:refena_flutter/refena_flutter.dart';
@@ -16,6 +17,26 @@ class ReceiveHistoryService extends ReduxNotifier<List<ReceiveHistoryEntry>> {
 
   @override
   List<ReceiveHistoryEntry> init() => _persistence.getReceiveHistory();
+}
+
+/// Writes the whole transfer as one history update, so a large batch is never
+/// truncated by the legacy per-file limit.
+class AddReceiveBatchAction extends AsyncReduxAction<ReceiveHistoryService, List<ReceiveHistoryEntry>> {
+  final List<ReceiveHistoryEntry> entries;
+
+  AddReceiveBatchAction(this.entries);
+
+  @override
+  Future<List<ReceiveHistoryEntry>> reduce() async {
+    if (entries.isEmpty || !notifier._persistence.isSaveToHistory()) return state;
+    final sessionId = entries.first.sessionId;
+    final updated = retainReceiveBatches([
+      ...entries,
+      ...state.where((entry) => entry.sessionId != sessionId),
+    ], 200);
+    await notifier._persistence.setReceiveHistory(updated);
+    return updated;
+  }
 }
 
 /// Adds a history entry.

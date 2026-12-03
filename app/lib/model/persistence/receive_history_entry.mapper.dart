@@ -14,6 +14,7 @@ class ReceiveHistoryEntryMapper extends ClassMapperBase<ReceiveHistoryEntry> {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = ReceiveHistoryEntryMapper._());
       FileTypeMapper.ensureInitialized();
+      DeviceTypeMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -37,6 +38,12 @@ class ReceiveHistoryEntryMapper extends ClassMapperBase<ReceiveHistoryEntry> {
   static const Field<ReceiveHistoryEntry, String> _f$senderAlias = Field('senderAlias', _$senderAlias);
   static DateTime _$timestamp(ReceiveHistoryEntry v) => v.timestamp;
   static const Field<ReceiveHistoryEntry, DateTime> _f$timestamp = Field('timestamp', _$timestamp);
+  static String? _$sessionId(ReceiveHistoryEntry v) => v.sessionId;
+  static const Field<ReceiveHistoryEntry, String> _f$sessionId = Field('sessionId', _$sessionId, opt: true);
+  static String? _$message(ReceiveHistoryEntry v) => v.message;
+  static const Field<ReceiveHistoryEntry, String> _f$message = Field('message', _$message, opt: true);
+  static DeviceType? _$senderDeviceType(ReceiveHistoryEntry v) => v.senderDeviceType;
+  static const Field<ReceiveHistoryEntry, DeviceType> _f$senderDeviceType = Field('senderDeviceType', _$senderDeviceType, opt: true);
 
   @override
   final MappableFields<ReceiveHistoryEntry> fields = const {
@@ -48,6 +55,9 @@ class ReceiveHistoryEntryMapper extends ClassMapperBase<ReceiveHistoryEntry> {
     #fileSize: _f$fileSize,
     #senderAlias: _f$senderAlias,
     #timestamp: _f$timestamp,
+    #sessionId: _f$sessionId,
+    #message: _f$message,
+    #senderDeviceType: _f$senderDeviceType,
   };
 
   static ReceiveHistoryEntry _instantiate(DecodingData data) {
@@ -59,7 +69,10 @@ class ReceiveHistoryEntryMapper extends ClassMapperBase<ReceiveHistoryEntry> {
         savedToGallery: data.dec(_f$savedToGallery),
         fileSize: data.dec(_f$fileSize),
         senderAlias: data.dec(_f$senderAlias),
-        timestamp: data.dec(_f$timestamp));
+        timestamp: data.dec(_f$timestamp),
+        sessionId: data.dec(_f$sessionId),
+        message: data.dec(_f$message),
+        senderDeviceType: data.dec(_f$senderDeviceType));
   }
 
   @override
@@ -116,7 +129,10 @@ abstract class ReceiveHistoryEntryCopyWith<$R, $In extends ReceiveHistoryEntry, 
       bool? savedToGallery,
       int? fileSize,
       String? senderAlias,
-      DateTime? timestamp});
+      DateTime? timestamp,
+      String? sessionId,
+      String? message,
+      DeviceType? senderDeviceType});
   ReceiveHistoryEntryCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
 
@@ -135,7 +151,10 @@ class _ReceiveHistoryEntryCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, R
           bool? savedToGallery,
           int? fileSize,
           String? senderAlias,
-          DateTime? timestamp}) =>
+          DateTime? timestamp,
+          Object? sessionId = $none,
+          Object? message = $none,
+          Object? senderDeviceType = $none}) =>
       $apply(FieldCopyWithData({
         if (id != null) #id: id,
         if (fileName != null) #fileName: fileName,
@@ -144,7 +163,10 @@ class _ReceiveHistoryEntryCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, R
         if (savedToGallery != null) #savedToGallery: savedToGallery,
         if (fileSize != null) #fileSize: fileSize,
         if (senderAlias != null) #senderAlias: senderAlias,
-        if (timestamp != null) #timestamp: timestamp
+        if (timestamp != null) #timestamp: timestamp,
+        if (sessionId != $none) #sessionId: sessionId,
+        if (message != $none) #message: message,
+        if (senderDeviceType != $none) #senderDeviceType: senderDeviceType
       }));
   @override
   ReceiveHistoryEntry $make(CopyWithData data) => ReceiveHistoryEntry(
@@ -155,7 +177,10 @@ class _ReceiveHistoryEntryCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, R
       savedToGallery: data.get(#savedToGallery, or: $value.savedToGallery),
       fileSize: data.get(#fileSize, or: $value.fileSize),
       senderAlias: data.get(#senderAlias, or: $value.senderAlias),
-      timestamp: data.get(#timestamp, or: $value.timestamp));
+      timestamp: data.get(#timestamp, or: $value.timestamp),
+      sessionId: data.get(#sessionId, or: $value.sessionId),
+      message: data.get(#message, or: $value.message),
+      senderDeviceType: data.get(#senderDeviceType, or: $value.senderDeviceType));
 
   @override
   ReceiveHistoryEntryCopyWith<$R2, ReceiveHistoryEntry, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t) =>

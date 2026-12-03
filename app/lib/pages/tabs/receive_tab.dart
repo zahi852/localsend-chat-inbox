@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/pages/home_page.dart';
 import 'package:localsend_app/pages/receive_history_page.dart';
+import 'package:localsend_app/pages/tabs/receive_inbox.dart';
 import 'package:localsend_app/pages/tabs/receive_tab_vm.dart';
 import 'package:localsend_app/provider/animation_provider.dart';
 import 'package:localsend_app/provider/ui/home_tab_provider.dart';
@@ -20,6 +23,7 @@ class ReceiveTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.ref.watch(receiveTabVmProvider);
+    if (Platform.isWindows) return ReceiveInbox(vm: vm);
 
     return Stack(
       children: [
