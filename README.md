@@ -1,4 +1,6 @@
-# LocalSend
+# LocalSend Chat Inbox
+
+This unofficial Windows fork is based on [LocalSend 1.14.0](https://github.com/localsend/localsend/tree/v1.14.0). It adds a chat-style receive timeline, grouped file transfers, native Windows file drag-out, and a resizable composer that sends to nearby devices. The original copyright and MIT terms are in [LICENSE](LICENSE).
 
 [![CI status][ci-badge]][ci-workflow]
 

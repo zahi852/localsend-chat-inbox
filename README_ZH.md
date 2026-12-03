@@ -1,4 +1,6 @@
-# LocalSend
+# LocalSend 聊天接收版
+
+这是基于 [LocalSend 1.14.0](https://github.com/localsend/localsend/tree/v1.14.0) 的非官方 Windows 改造版，增加了聊天式接收时间线、批量文件卡片、Windows 原生文件拖出和可调高度的发送区。原作者版权声明和 MIT 许可见 [LICENSE](LICENSE)。
 
 [![CI状态][ci-badge]][ci-workflow]
 
