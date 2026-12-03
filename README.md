@@ -1,217 +1,45 @@
-# LocalSend Chat Inbox
+﻿# LocalSend 聊天接收版
 
-This unofficial Windows fork is based on [LocalSend 1.14.0](https://github.com/localsend/localsend/tree/v1.14.0). It adds a chat-style receive timeline, grouped file transfers, native Windows file drag-out, and a resizable composer that sends to nearby devices. The original copyright and MIT terms are in [LICENSE](LICENSE).
+**手机发过来的图，在电脑上像看聊天一样打开，抓住卡片就能拖走。**
 
-[![CI status][ci-badge]][ci-workflow]
+用过 QQ「我的手机」的人，一打开就知道怎么用。手机传来的图片、文字、链接和文件，按时间出现在同一个窗口里。新图一到，直接从图片卡片拖进桌面、资源管理器，或支持接收文件拖放的微信、QQ 等应用。拖过去的是**原文件**，画面里的缩略图只是预览。
 
-[ci-badge]: https://github.com/localsend/localsend/actions/workflows/ci.yml/badge.svg
-[ci-workflow]: https://github.com/localsend/localsend/actions/workflows/ci.yml
+这是基于 [LocalSend 1.14.0](https://github.com/localsend/localsend/tree/v1.14.0) 的非官方 Windows 改造版，沿用原有局域网传输。手机端可以继续用原版 LocalSend。
 
-[Homepage][homepage] • [Discord][discord] • [GitHub][github] • [Codeberg][codeberg]
+![Windows 接收页：收发聊天流、插画预览、开放式输入区和设备栏](docs/screenshots/chat-inbox.png)
 
-[中文](README_ZH.md)
+## 日常用起来有什么变化
 
-[homepage]: https://localsend.org
-[discord]: https://discord.gg/GSRWmQNP87
-[github]: https://github.com/localsend/localsend
-[codeberg]: https://codeberg.org/localsend/localsend
+| 你想做什么 | 在聊天窗口里怎么做 |
+| --- | --- |
+| 刚从手机发了一张图 | 新传输出现在底部。图片直接显示缩略图，卡片上能看到文件名、大小和状态。点开查看，或者抓住卡片直接拖走原图。 |
+| 同时传了几十上百个文件 | 同一次传输叠成一张批量卡，能看到数量、总大小和几张缩略图。拖整张卡一次带走可用文件，展开后也能只拖其中一个。 |
+| 发过来的是文字、链接或普通文件 | 文字可以划选和复制，链接可以点开。普通文件用类型图标区分，可打开原文件和所在位置。源文件移除后，卡片会提示并停用对应的拖出操作。 |
+| 电脑也想回发点东西 | 在底部打字、粘贴，或拖入图片、文件和文件夹。拖入先加入草稿，附件可删。选好设备后按 Enter 或点「发送」，Shift+Enter 换行。 |
+| 有几台设备都在线 | 单台设备自动选中。多台时沿用手选或上次发送的设备，或选中唯一可用的收藏设备。没有明确目标时，先点设备再发送。 |
+| 想翻旧消息或多写几行 | 收在左，发在右，消息带设备标识和时间。翻历史时保留阅读位置。拖动中间分隔线就能调整输入区高度，界面跟随 LocalSend 的浅色和深色主题。 |
 
-LocalSend is a free, open-source app that allows you to securely share files and messages with nearby devices over your local network without needing an internet connection.
+![批量文件卡片：同一次传输合并显示，支持整批拖出或展开单个取用](docs/screenshots/batch-cards.png)
 
-- [About](#about)
-- [Screenshots](#screenshots)
-- [Download](#download)
-- [How it Works](#how-it-works)
-- [Getting Started](#getting-started)
-- [Contributing](#contributing)
-  - [Translation](#translation)
-  - [Bug fixes and improvements](#bug-fixes-and-improvements)
-- [Building](#building)
-  - [Android](#android)
-  - [iOS](#ios)
-  - [macOS](#macos)
-  - [Windows](#windows)
-  - [Linux](#linux)
+截图在 Windows 演示窗口中实拍，使用示例设备和文件。插画来源见[截图署名](docs/screenshots/CREDITS.md)。
 
-## About
+## 从源码试用
 
-LocalSend is a cross-platform app that enables secure communication between devices using a REST API and HTTPS encryption. Unlike other messaging apps that rely on external servers, LocalSend doesn't require an internet connection or third-party servers, making it a fast and reliable solution for local communication.
+目前仓库提供 Windows 改造版源码。建议使用 Flutter 3.13.9（上游 1.14.0 的 CI 版本），并配置 Windows 桌面构建工具链。详见 [上游 Windows 构建说明](https://github.com/localsend/localsend/blob/v1.14.0/README.md#windows)。
 
-## Screenshots
-
-<img src="https://localsend.org/img/screenshot-iphone.webp" alt="iPhone screenshot" height="300"/> <img src="https://localsend.org/img/screenshot-pc.webp" alt="PC screenshot" height="300"/>
-
-## Download
-
-It is recommended to download the app either from an app store or from a package manager because the app does not have an auto-update.
-
-| Windows                  | macOS                   | Linux              | Android        | iOS           | Fire OS    |
-|--------------------------|-------------------------|--------------------|----------------|---------------|------------|
-| [Winget][]               | [App Store][]           | [Flathub][]        | [Play Store][] | [App Store][] | [Amazon][] |
-| [Scoop][]                | [Homebrew][]            | [AUR][]            | [F-Droid][]    |               |            |
-| [Chocolatey][]           | [DMG Installer][latest] | [NixOS][]          | [APK][latest]  |               |            |
-| [MSIX Installer][latest] |                         | [TAR][latest]      |                |               |            |
-| [EXE Installer][latest]  |                         | [DEB][latest]      |                |               |            |
-| [Portable ZIP][latest]   |                         | [AppImage][latest] |                |               |            |
-
-Read more about [distribution channels][].
-
-[windows store]: https://www.microsoft.com/store/apps/9NCB4Z0TZ6RR
-[app store]: https://apps.apple.com/us/app/localsend/id1661733229
-[play store]: https://play.google.com/store/apps/details?id=org.localsend.localsend_app
-[f-droid]: https://f-droid.org/packages/org.localsend.localsend_app
-[amazon]: https://www.amazon.com/dp/B0BW6MP732
-[winget]: https://github.com/microsoft/winget-pkgs/tree/master/manifests/l/LocalSend/LocalSend
-[scoop]: https://scoop.sh/#/apps?s=0&d=1&o=true&q=localsend&id=fb88113be361ca32c0dcac423cb4afdeda0b0c66
-[chocolatey]: https://community.chocolatey.org/packages/localsend
-[homebrew]: https://github.com/localsend/homebrew-localsend
-[flathub]: https://flathub.org/apps/details/org.localsend.localsend_app
-[aur]: https://aur.archlinux.org/packages/localsend-bin
-[nixos]: https://search.nixos.org/packages?show=localsend
-[latest]: https://github.com/localsend/localsend/releases/latest
-[distribution channels]: https://github.com/localsend/localsend/blob/main/CONTRIBUTING.md#distribution
-
-## Setup
-
-In most cases, LocalSend should work out of the box. However, if you are having trouble sending or receiving files, you may need to configure your firewall to allow LocalSend to communicate over your local network.
-
-| Traffic Type | Protocol | Port  | Action |
-|--------------|----------|-------|--------|
-| Incoming     | TCP, UDP | 53317 | Allow  |
-| Outgoing     | TCP, UDP | Any   | Allow  |
-
-Also make sure to disable AP isolation on your router. It should be usually disabled by default but some routers may have it enabled (especially guest networks).
-
-**Portable Mode**
-
-(Introduced in v1.13.0)
-
-Create a file named `settings.json` located in the same directory as the executable.
-This file can be empty.
-The app will use this file to store settings instead of the default location.
-
-## How it Works
-
-LocalSend uses a secure communication protocol that allows devices to communicate with each other using a REST API. All data is sent securely over HTTPS, and the TLS/SSL certificate is generated on the fly on each device, ensuring maximum security.
-
-For more information on the LocalSend Protocol, see the [documentation](https://github.com/localsend/protocol).
-
-## Getting Started
-
-To compile LocalSend from the source code, follow these steps:
-
-1. Install [Flutter](https://flutter.dev).
-2. Clone the LocalSend repository.
-3. Run `cd app` to enter the app directory.
-4. Run `flutter pub get` to download dependencies.
-5. Run `flutter run` to start the app.
-
-The issue may be caused by a mismatch between the required Flutter version and the installed Flutter version.
-
-LocalSend uses [fvm](https://fvm.app) to manage the project Flutter version (specified in [.fvm/fvm_config.json](.fvm/fvm_config.json)). After you install it, run `fvm flutter` instead of `flutter`.
-
-## Contributing
-
-We welcome contributions from anyone interested in helping improve LocalSend. If you'd like to contribute, there are a few ways to get involved:
-
-### Translation
-
-You can help translate this app to other languages!
-
-1. Fork this repository
-2. Choose one
-   - Add missing translations in existing languages: Only update `_missing_translations_<locale>.json` in [app/assets/i18n][i18n]
-   - Fix existing translations: Update `strings_<locale>.i18n.json` in [app/assets/i18n][i18n]
-   - Add new languages: Create a new file; see also: [locale codes][].
-3. Optional: Re-run this app
-   1. Run `cd app` to enter the app directory.
-   2. Make sure you have [run](#getting-started) this app once.
-   3. Update translations via `flutter pub run slang`
-   4. Run the app via `flutter run`
-   5. Open a pull request
-
-[i18n]: https://github.com/localsend/localsend/tree/main/app/assets/i18n
-[locale codes]: https://saimana.com/list-of-country-locale-code/
-
-**_Take note:_ Fields decorated with `@` are not meant to be translated; they are not used in the app in any way, being merely informative text about the file or to give context to the translator.**
-
-### Bug fixes and improvements
-
-- **Bug Fixes:** If you find a bug, please create a pull request with a clear description of the issue and how to fix it.
-- **Improvements:** Have an idea for how to improve LocalSend? Please create an issue first to discuss why the improvement is needed.
-
-For more information, see the [contributing guide](https://github.com/localsend/localsend/blob/main/CONTRIBUTING.md).
-
-## Building
-
-These commands are intended for maintainers only.
-
-### Android
-
-Traditional APK
-
-```bash
-flutter build apk
-```
-
-AppBundle for Google Play
-
-```bash
-flutter build appbundle
-```
-
-### iOS
-
-```bash
-flutter build ipa
-```
-
-### macOS
-
-```bash
-flutter build macos
-```
-
-### Windows
-
-**Traditional**
-
-```bash
+```powershell
+git clone https://github.com/zahi852/localsend-chat-inbox.git
+cd localsend-chat-inbox/app
+flutter pub get
 flutter build windows
 ```
 
-**Local MSIX App**
+打开 Windows 构建输出中的应用，让电脑和手机连接同一局域网。先从手机端发一张图，再试试从接收卡片拖到桌面。多张图一起发，可以体验整批拖出。
 
-```bash
-flutter pub run msix:create
-```
+**如果它让你少打开几次下载文件夹，欢迎点个 ⭐ Star。** 也欢迎分享你常用的接收场景，或反馈哪些应用接得住拖过去的文件。
 
-**Store ready**
+## English
 
-```bash
-flutter pub run msix:create --store
-```
+**A chat-style inbox for LocalSend on Windows.** See photos, links, text, and files as they arrive, with received and sent items on opposite sides. Drag the original file straight from its card into File Explorer or another app that accepts file drops. One transfer becomes one expandable batch card, and the resizable composer lets you send text and attachments back to a nearby device.
 
-### Linux
-
-**Traditional**
-
-```bash
-flutter build linux
-```
-
-**AppImage**
-
-```bash
-appimage-builder --recipe AppImageBuilder.yml
-```
-
-**Snap**
-
-Feel free to open a pull request. There is a `snap` branch to play with.
-
-## Contributors
-
-<a href="https://github.com/localsend/localsend/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=localsend/localsend"  alt="Localsend Contributors"/>
-</a>
+Unofficial fork of [LocalSend 1.14.0](https://github.com/localsend/localsend/tree/v1.14.0). Original copyright and MIT terms are in [LICENSE](LICENSE).
