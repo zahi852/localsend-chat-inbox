@@ -28,12 +28,13 @@ import 'package:routerino/routerino.dart';
 
 String chatDeviceKey(Device device) => device.fingerprint.isNotEmpty ? device.fingerprint : '${device.ip}:${device.port}';
 
-Device? selectChatDevice(List<Device> devices, String? remembered) {
+Device? selectChatDevice(List<Device> devices, String? remembered, {String? selected, Set<String> favorites = const {}}) {
   if (devices.length == 1) return devices.single;
-  for (final device in devices) {
-    if (chatDeviceKey(device) == remembered) return device;
-  }
-  return null;
+  final current = devices.firstWhereOrNull((device) => chatDeviceKey(device) == selected);
+  if (current != null) return current;
+  final previous = devices.firstWhereOrNull((device) => chatDeviceKey(device) == remembered);
+  if (previous != null) return previous;
+  return devices.where((device) => favorites.contains(chatDeviceKey(device))).singleOrNull;
 }
 
 class ChatComposer extends StatefulWidget {
@@ -46,6 +47,7 @@ class ChatComposer extends StatefulWidget {
 class _ChatComposerState extends State<ChatComposer> {
   final _text = TextEditingController();
   String? _remembered;
+  String? _selected;
   Device? _manualDevice;
   bool _initialized = false;
   bool _sending = false;
@@ -78,17 +80,12 @@ class _ChatComposerState extends State<ChatComposer> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _select(Device device, {bool manual = false}) async {
+  void _select(Device device, {bool manual = false}) {
     final key = chatDeviceKey(device);
     setState(() {
-      _remembered = key;
+      _selected = key;
       _manualDevice = manual ? device : null;
     });
-    try {
-      await context.read(persistenceProvider).setChatTarget(key);
-    } catch (_) {
-      _show('本次已选中，未能保存设备选择');
-    }
   }
 
   Future<void> _choose(bool favorite) async {
@@ -96,7 +93,7 @@ class _ChatComposerState extends State<ChatComposer> {
       context: context,
       builder: (_) => favorite ? const FavoritesDialog() : const AddressInputDialog(),
     );
-    if (device != null && mounted) await _select(device, manual: true);
+    if (device != null && mounted) _select(device, manual: true);
   }
 
   Future<void> _addPaths(Iterable<String> paths) async {
@@ -186,7 +183,6 @@ class _ChatComposerState extends State<ChatComposer> {
     final files = [if (textFile != null) textFile, for (final attachment in draft) ...attachment.files];
     setState(() => _sending = true);
     try {
-      await _rememberSender(ref, target);
       final result = await notifier.startSession(
         target: target,
         files: files,
@@ -221,6 +217,7 @@ class _ChatComposerState extends State<ChatComposer> {
         });
         return;
       }
+      await _rememberSender(ref, target);
       if (mounted && sent.contains(textFile) && _text.text == message) _text.clear();
       ref.notifier(chatAttachmentsProvider).setState((current) => [
             for (final attachment in current)
@@ -283,7 +280,12 @@ class _ChatComposerState extends State<ChatComposer> {
     final vm = context.watch(sendTabVmProvider);
     final draft = context.watch(chatAttachmentsProvider);
     final devices = _devices(vm);
-    final target = selectChatDevice(devices, _remembered);
+    final target = selectChatDevice(
+      devices,
+      _remembered,
+      selected: _selected,
+      favorites: vm.favoriteDevices.map((device) => device.fingerprint).where((key) => key.isNotEmpty).toSet(),
+    );
     final scanning = context.watch(nearbyDevicesProvider.select((state) => state.runningFavoriteScan || state.runningIps.isNotEmpty));
     final theme = Theme.of(context);
 
@@ -296,122 +298,146 @@ class _ChatComposerState extends State<ChatComposer> {
           constraints: const BoxConstraints(minWidth: 33, minHeight: 31),
         );
 
+    final guidance = target == null ? (devices.isEmpty ? '暂无设备，可手动指定' : '请先点选目标设备') : null;
     return Material(
       color: theme.colorScheme.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            child: Row(
-              children: [
-                tool(Icons.attach_file, '添加文件', () => unawaited(_pick(false))),
-                tool(Icons.folder_open_outlined, '添加文件夹', () => unawaited(_pick(true))),
-                tool(Icons.content_paste_outlined, '从剪贴板添加', () => unawaited(_paste())),
-                const Spacer(),
-                if (_sending) Text('发送中…', style: theme.textTheme.labelSmall),
-              ],
-            ),
-          ),
-          if (draft.isNotEmpty)
-            SizedBox(
-              height: 35,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                scrollDirection: Axis.horizontal,
-                itemCount: draft.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 5),
-                itemBuilder: (context, index) {
-                  final item = draft[index];
-                  return InputChip(
-                    label: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 185),
-                      child: Text(item.label, overflow: TextOverflow.ellipsis),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxHeight < 153;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 4 : 10),
+                child: Row(
+                  children: [
+                    tool(Icons.attach_file, '添加文件', () => unawaited(_pick(false))),
+                    tool(Icons.folder_open_outlined, '添加文件夹', () => unawaited(_pick(true))),
+                    tool(Icons.content_paste_outlined, '从剪贴板添加', () => unawaited(_paste())),
+                    Expanded(
+                      child: Text(
+                        _sending ? '发送中…' : guidance ?? '',
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
                     ),
-                    visualDensity: VisualDensity.compact,
-                    onDeleted: () => context.ref.notifier(chatAttachmentsProvider).setState((files) => files.where((file) => file != item).toList()),
-                  );
-                },
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: ChatTextField(
-                    controller: _text,
-                    onSend: () => unawaited(_send(target)),
-                    onPaste: () => unawaited(_paste()),
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                if (_sending && _pendingSession != null)
-                  OutlinedButton(
-                    onPressed: () {
-                      final id = _pendingSession;
-                      if (id != null) context.ref.notifier(sendProvider).cancelSession(id);
-                    },
-                    child: const Text('取消'),
-                  )
-                else
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _text,
-                    builder: (context, value, _) => FilledButton(
-                      onPressed:
-                          !_sending && target != null && (value.text.trim().isNotEmpty || draft.isNotEmpty) ? () => unawaited(_send(target)) : null,
-                      child: const Text('发送'),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.only(left: 14, right: 10),
-            child: Row(
-              children: [
-                Expanded(child: Text('附近的设备', overflow: TextOverflow.ellipsis, style: theme.textTheme.labelLarge)),
-                tool(Icons.refresh, '刷新设备', scanning ? null : () => unawaited(context.ref.dispatchAsync(StartSmartScan(forceLegacy: true)))),
-                tool(Icons.ads_click, '手动指定设备', () => unawaited(_choose(false))),
-                tool(Icons.favorite_border, '收藏设备', () => unawaited(_choose(true))),
-                tool(Icons.settings_outlined, 'LocalSend 设置', () {
-                  unawaited(context.push(() => Scaffold(appBar: AppBar(title: const Text('LocalSend 设置')), body: const SettingsTab())));
-                }),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 39,
-            child: devices.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 7, 14, 5),
-                    child: Text(scanning ? '正在查找设备…' : '暂无设备，可手动指定', style: theme.textTheme.labelSmall),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+              if (draft.isNotEmpty)
+                SizedBox(
+                  height: compact ? 29 : 33,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     scrollDirection: Axis.horizontal,
-                    itemCount: devices.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 6),
+                    itemCount: draft.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 5),
                     itemBuilder: (context, index) {
-                      final device = devices[index];
-                      final favorite = vm.favoriteDevices.where((item) => item.fingerprint == device.fingerprint).firstOrNull;
-                      return ChoiceChip(
-                        avatar: Icon(device.deviceType.icon, size: 17),
-                        label: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 172),
-                          child: Text(favorite?.alias ?? device.alias, overflow: TextOverflow.ellipsis),
+                      final item = draft[index];
+                      return Align(
+                        child: InputChip(
+                          label: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 185),
+                            child: Text(item.label, overflow: TextOverflow.ellipsis),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          onDeleted: () =>
+                              context.ref.notifier(chatAttachmentsProvider).setState((files) => files.where((file) => file != item).toList()),
                         ),
-                        selected: target != null && chatDeviceKey(device) == chatDeviceKey(target),
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) => unawaited(_select(device, manual: identical(device, _manualDevice))),
                       );
                     },
                   ),
-          ),
-        ],
+                ),
+              Expanded(
+                child: ChatTextField(
+                  controller: _text,
+                  onSend: () => unawaited(_send(target)),
+                  onPaste: () => unawaited(_paste()),
+                  expands: true,
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 3, 16, compact ? 5 : 9),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (devices.isNotEmpty)
+                            Flexible(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final device in devices)
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 5),
+                                        child: ChoiceChip(
+                                          avatar: vm.favoriteDevices.any((item) => item.fingerprint == device.fingerprint)
+                                              ? const Icon(Icons.favorite, size: 16)
+                                              : Icon(device.deviceType.icon, size: 17),
+                                          label: ConstrainedBox(
+                                            constraints: const BoxConstraints(maxWidth: 172),
+                                            child: Text(
+                                              vm.favoriteDevices.firstWhereOrNull((item) => item.fingerprint == device.fingerprint)?.alias ??
+                                                  device.alias,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          selected: target != null && chatDeviceKey(device) == chatDeviceKey(target),
+                                          visualDensity: VisualDensity.compact,
+                                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                          onSelected: (_) => _select(device, manual: identical(device, _manualDevice)),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          tool(
+                              Icons.refresh, '刷新设备', scanning ? null : () => unawaited(context.ref.dispatchAsync(StartSmartScan(forceLegacy: true)))),
+                          tool(Icons.ads_click, '手动指定设备', () => unawaited(_choose(false))),
+                          tool(Icons.favorite_border, '收藏设备', () => unawaited(_choose(true))),
+                          tool(Icons.settings_outlined, 'LocalSend 设置', () {
+                            unawaited(context.push(() => Scaffold(appBar: AppBar(title: const Text('LocalSend 设置')), body: const SettingsTab())));
+                          }),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (_sending && _pendingSession != null)
+                      OutlinedButton(
+                        onPressed: () {
+                          final id = _pendingSession;
+                          if (id != null) context.ref.notifier(sendProvider).cancelSession(id);
+                        },
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(72, 33), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        child: const Text('取消'),
+                      )
+                    else
+                      Tooltip(
+                        message: guidance ?? '发送（Enter）',
+                        child: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _text,
+                          builder: (context, value, _) => FilledButton(
+                            onPressed: !_sending && target != null && (value.text.trim().isNotEmpty || draft.isNotEmpty)
+                                ? () => unawaited(_send(target))
+                                : null,
+                            style: FilledButton.styleFrom(minimumSize: const Size(72, 33), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                            child: const Text('发送'),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -432,8 +458,9 @@ class ChatTextField extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onSend;
   final VoidCallback onPaste;
+  final bool expands;
 
-  const ChatTextField({required this.controller, required this.onSend, required this.onPaste, super.key});
+  const ChatTextField({required this.controller, required this.onSend, required this.onPaste, this.expands = false, super.key});
 
   @override
   Widget build(BuildContext context) => Focus(
@@ -459,11 +486,19 @@ class ChatTextField extends StatelessWidget {
         },
         child: TextField(
           controller: controller,
-          minLines: 2,
-          maxLines: 4,
+          minLines: expands ? null : 2,
+          maxLines: expands ? null : 4,
+          expands: expands,
+          textAlignVertical: TextAlignVertical.top,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
           decoration: const InputDecoration(
-            border: OutlineInputBorder(),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
             isDense: true,
+            contentPadding: EdgeInsets.fromLTRB(16, 4, 16, 3),
+            hintStyle: TextStyle(fontSize: 14),
             hintText: '输入消息或拖入文件 · Shift+Enter 换行',
           ),
         ),

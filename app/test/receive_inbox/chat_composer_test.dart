@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:localsend_app/pages/tabs/chat_composer.dart';
+import 'package:localsend_app/pages/tabs/chat_composer_split.dart';
 
 import 'package:localsend_app/util/window_drop_guard.dart';
 
@@ -27,6 +28,31 @@ void main() {
     expect(selectChatDevice([one], 'two'), one);
     expect(selectChatDevice([one, two], 'two'), two);
     expect(selectChatDevice([one, two], 'missing'), isNull);
+    expect(selectChatDevice([one, two], null, favorites: {'two'}), two);
+    expect(selectChatDevice([one, two], null, favorites: {'one', 'two'}), isNull);
+    expect(selectChatDevice([one, two], 'two', favorites: {'one'}), two);
+    expect(selectChatDevice([one, two], 'two', selected: 'one'), one);
+  });
+
+  testWidgets('composer starts at chat proportions and the drag handle clamps both limits', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 540,
+          height: 600,
+          child: ChatComposerSplit(timeline: Text('聊天流'), composer: Text('输入画布')),
+        ),
+      ),
+    ));
+    final handle = find.byKey(const ValueKey('chat-height-handle'));
+    final area = find.byKey(const ValueKey('chat-composer-height'));
+    expect(tester.getSize(area).height, inInclusiveRange(160, 180));
+    await tester.drag(handle, const Offset(0, -200));
+    await tester.pump();
+    expect(tester.getSize(area).height, 300);
+    await tester.drag(handle, const Offset(0, 220));
+    await tester.pump();
+    expect(tester.getSize(area).height, 130);
   });
 
   test('external drops resume after an internal export, even with a delayed drop event', () {

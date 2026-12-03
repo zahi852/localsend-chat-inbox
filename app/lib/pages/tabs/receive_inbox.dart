@@ -11,6 +11,7 @@ import 'package:localsend_app/model/persistence/receive_batches.dart';
 import 'package:localsend_app/model/persistence/receive_history_entry.dart';
 import 'package:localsend_app/pages/receive_history_page.dart';
 import 'package:localsend_app/pages/tabs/chat_composer.dart';
+import 'package:localsend_app/pages/tabs/chat_composer_split.dart';
 import 'package:localsend_app/pages/tabs/receive_tab_vm.dart';
 import 'package:localsend_app/pages/tabs/receive_timeline.dart';
 import 'package:localsend_app/provider/receive_history_provider.dart';
@@ -150,14 +151,16 @@ class _ReceiveInboxState extends State<ReceiveInbox> with AutomaticKeepAliveClie
         if (!saveToHistory) const Padding(padding: EdgeInsets.all(8), child: Text('接收历史已关闭。开启后，新接收内容会出现在这里。')),
         const Divider(height: 1),
         Expanded(
-          child: ColoredBox(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Color.alphaBlend(Colors.black.withOpacity(.17), colors.surface)
-                : Color.alphaBlend(colors.primary.withOpacity(.035), colors.surface),
-            child: ReceiveTimeline(batches: batches, buildEntry: _entryCard),
+          child: ChatComposerSplit(
+            timeline: ColoredBox(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Color.alphaBlend(Colors.black.withOpacity(.17), colors.surface)
+                  : Color.alphaBlend(colors.primary.withOpacity(.035), colors.surface),
+              child: ReceiveTimeline(batches: batches, buildEntry: _entryCard),
+            ),
+            composer: const ChatComposer(),
           ),
         ),
-        const ChatComposer(),
       ],
     );
   }
