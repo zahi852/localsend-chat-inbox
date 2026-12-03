@@ -44,6 +44,10 @@ final _logger = Logger('Init');
 /// Will be called before the MaterialApp started
 Future<RefenaContainer> preInit(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (checkPlatform([TargetPlatform.windows])) {
+    // Keep decoded previews in memory. Flutter evicts the least recently used images.
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 100 * 1024 * 1024;
+  }
 
   initLogger(args.contains('-v') || args.contains('--verbose') ? Level.ALL : Level.INFO);
   MapperContainer.globals.use(const FileDtoMapper());
